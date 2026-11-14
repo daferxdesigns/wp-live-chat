@@ -1,0 +1,5 @@
+# Normalise line endings; this project is edited on Windows and shipped to Linux.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.zip binary

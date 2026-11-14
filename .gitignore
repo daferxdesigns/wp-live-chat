@@ -1,0 +1,34 @@
+# --- Tool/app state: never part of this project ---
+.freebuff/
+threads/
+
+# --- Secrets ---
+.env
+.env.*
+*.pem
+
+# --- Licence inventory (serials are issued, not published) ---
+wp-live-chat-serials.txt
+
+# --- Build outputs (regenerate from source) ---
+wp-live-chat.zip
+wp-live-chat-full-source.md
+preview/server.log
+preview/*.pid
+
+# --- Preview scratch: screenshots and fetched copies of the live site ---
+preview/*.png
+preview/live*.html
+preview/live*.js
+preview/live*.txt
+preview/widget-test-wporder.html
+preview/widget-test-fixed.html
+preview/widget-test-livejs.html
+
+# --- OS/editor noise ---
+.DS_Store
+Thumbs.db
+
+# Downloaded copies of the deployed widget
+preview/widget-live.js
+preview/widget-*.min.js
