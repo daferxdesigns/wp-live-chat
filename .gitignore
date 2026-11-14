@@ -11,7 +11,7 @@ threads/
 wp-live-chat-serials.txt
 
 # --- Build outputs (regenerate from source) ---
-wp-live-chat.zip
+# wp-live-chat.zip is tracked deliberately: it is the installable WordPress build.
 wp-live-chat-full-source.md
 preview/server.log
 preview/*.pid
