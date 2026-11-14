@@ -35,6 +35,14 @@
 			if (config.collectEmail === undefined) {
 				config.collectEmail = '1' === root.getAttribute('data-email');
 			}
+
+			if (config.state === undefined) {
+				config.state = root.getAttribute('data-state') || 'away';
+			}
+
+			if (config.ratingEnabled === undefined) {
+				config.ratingEnabled = '1' === root.getAttribute('data-rating');
+			}
 		}
 
 		if (!config.ajaxUrl) {
@@ -50,6 +58,7 @@
 		var sendBtn = document.getElementById('wplc-send');
 		var contactForm = document.getElementById('wplc-contact');
 		var contactName = document.getElementById('wplc-contact-name');
+		var contactLast = document.getElementById('wplc-contact-last');
 		var contactEmail = document.getElementById('wplc-contact-email');
 		var contactPhone = document.getElementById('wplc-contact-phone');
 		var contactError = document.getElementById('wplc-contact-error');
@@ -59,7 +68,11 @@
 		var badgeEl = document.getElementById('wplc-badge');
 		var presenceEl = document.getElementById('wplc-presence');
 		var presenceText = presenceEl ? presenceEl.querySelector('.wplc-presence-text') : null;
-		var awayEl = document.getElementById('wplc-away');
+		var noticeEl = document.getElementById('wplc-notice');
+		var typingEl = document.getElementById('wplc-typing');
+		var ratingEl = document.getElementById('wplc-rating');
+		var ratingThanks = document.getElementById('wplc-rating-thanks');
+		var stars = ratingEl ? ratingEl.querySelectorAll('.wplc-star') : [];
 
 		if (!root || !panel || !launcher || !messagesEl || !form || !input) {
 			return;
@@ -75,7 +88,10 @@
 		var busy = false;
 		var ready = false;
 		var timer = null;
+		var typingHide = null;
+		var typingSent = 0;
 		var interval = Math.max(2000, parseInt(config.pollEvery, 10) || 5000);
+		var ratingOn = config.ratingEnabled !== false;
 
 		function store(key, value) {
 			try {
@@ -182,6 +198,9 @@
 				renderBadge();
 				scrollToBottom(true);
 				window.setTimeout(function () {
+					if (input.disabled) {
+						return;
+					}
 					input.focus();
 				}, 120);
 				poll();
@@ -206,7 +225,12 @@
 			}
 
 			messagesEl.hidden = show;
-			form.hidden = show;
+
+			if (show) {
+				form.hidden = true;
+				showTyping(false);
+				showRating(false);
+			}
 		}
 
 		function showContactError(message) {
@@ -223,9 +247,28 @@
 				return;
 			}
 
+			var first = contactName ? contactName.value.trim() : '';
+			var last = contactLast ? contactLast.value.trim() : '';
 			var email = contactEmail ? contactEmail.value.trim() : '';
 			var phone = contactPhone ? contactPhone.value.trim() : '';
 			var digits = phone.replace(/[^0-9]/g, '');
+
+			// Name is a required part of the lead: first and last.
+			if (!first) {
+				showContactError(i18n.nameRequired || 'Enter your first name.');
+				if (contactName) {
+					contactName.focus();
+				}
+				return;
+			}
+
+			if (!last) {
+				showContactError(i18n.lastRequired || 'Enter your last name.');
+				if (contactLast) {
+					contactLast.focus();
+				}
+				return;
+			}
 
 			if (email.indexOf('@') < 1 || email.indexOf('.') < 0 || email.length < 5) {
 				showContactError(i18n.emailRequired || 'Enter your email address.');
@@ -252,7 +295,8 @@
 			}
 
 			request('wplc_start', {
-				name: contactName ? contactName.value.trim() : '',
+				name: first,
+				last_name: last,
 				email: email,
 				phone: phone,
 				page: window.location.href
@@ -271,11 +315,9 @@
 				lastId = 0;
 				saveToken(data.token);
 				showContact(false);
-				setClosed('closed' === data.status);
+				form.hidden = false;
 
-				if ('boolean' === typeof data.online) {
-					setPresence(data.online);
-				}
+				applyStatus(data);
 
 				(data.messages || []).forEach(handleMessage);
 				ready = true;
@@ -314,21 +356,130 @@
 			if (sendBtn) {
 				sendBtn.disabled = isClosed;
 			}
+
+			if (isClosed) {
+				showTyping(false);
+			}
 		}
 
-		function setPresence(online) {
+		function setState(state, notice) {
+			var online = 'online' === state;
+
 			if (presenceEl) {
 				presenceEl.classList.toggle('is-online', online);
 				presenceEl.classList.toggle('is-offline', !online);
 			}
 
 			if (presenceText) {
-				presenceText.textContent = online ? (i18n.online || 'Online now') : (i18n.away || 'Away');
+				presenceText.textContent = online
+					? (i18n.online || 'Online now')
+					: ('closed' === state ? (i18n.closedStatus || 'Closed') : (i18n.away || 'Away'));
 			}
 
-			if (awayEl) {
-				awayEl.hidden = online;
+			if (!noticeEl) {
+				return;
 			}
+
+			var text = (notice === undefined || notice === null) ? noticeEl.textContent : String(notice);
+
+			noticeEl.textContent = text;
+			noticeEl.hidden = online || !text;
+		}
+
+		function showTyping(on) {
+			if (!typingEl) {
+				return;
+			}
+
+			window.clearTimeout(typingHide);
+			typingEl.hidden = !on;
+
+			if (on) {
+				typingHide = window.setTimeout(function () {
+					typingEl.hidden = true;
+				}, 7000);
+				scrollToBottom(false);
+			}
+		}
+
+		function paintStars(value) {
+			Array.prototype.forEach.call(stars, function (star) {
+				star.classList.toggle('is-on', parseInt(star.getAttribute('data-value'), 10) <= value);
+			});
+		}
+
+		function showRating(show) {
+			if (ratingEl) {
+				ratingEl.hidden = !show;
+			}
+		}
+
+		function applyRating(rating, isClosed) {
+			if (!ratingOn || !ratingEl) {
+				return;
+			}
+
+			var value = parseInt(rating, 10) || 0;
+
+			paintStars(value);
+
+			if (ratingThanks) {
+				ratingThanks.hidden = value < 1;
+			}
+
+			showRating(isClosed || value > 0);
+		}
+
+		function applyStatus(data) {
+			setClosed('closed' === data.status);
+
+			setState(
+				data.online ? 'online' : (data.hours_open === false ? 'closed' : 'away'),
+				data.notice || ''
+			);
+
+			applyRating(data.rating, 'closed' === data.status);
+		}
+
+		function rate(value) {
+			if (!token || busy) {
+				return;
+			}
+
+			busy = true;
+
+			request('wplc_rate', { token: token, rating: value }, function (data) {
+				busy = false;
+				paintStars(parseInt(data.rating, 10) || value);
+
+				if (ratingThanks) {
+					ratingThanks.hidden = false;
+				}
+			}, function (error) {
+				busy = false;
+
+				if (ratingThanks) {
+					ratingThanks.textContent = (error && error.message) || i18n.rateError || 'Error';
+					ratingThanks.hidden = false;
+				}
+
+				paintStars(0);
+			});
+		}
+
+		function notifyTyping() {
+			if (!token) {
+				return;
+			}
+
+			var now = Date.now();
+
+			if (now - typingSent < 3500) {
+				return;
+			}
+
+			typingSent = now;
+			request('wplc_typing', { token: token }, function () {}, function () {});
 		}
 
 		function appendMessage(message) {
@@ -356,6 +507,11 @@
 			}
 
 			lastId = message.id;
+
+			if (message.sender !== 'visitor') {
+				showTyping(false);
+			}
+
 			appendMessage(message);
 
 			if (ready && !open && message.sender !== 'visitor') {
@@ -384,11 +540,8 @@
 					saveToken(data.token);
 				}
 
-				setClosed('closed' === data.status);
-
-				if ('boolean' === typeof data.online) {
-					setPresence(data.online);
-				}
+				applyStatus(data);
+				showTyping(!!data.typing && 'closed' !== data.status);
 
 				(data.messages || []).forEach(handleMessage);
 				ready = true;
@@ -403,7 +556,7 @@
 
 		function schedule() {
 			window.clearTimeout(timer);
-							timer = window.setTimeout(function () {
+			timer = window.setTimeout(function () {
 				if (!document.hidden && token) {
 					poll();
 				}
@@ -484,7 +637,20 @@
 			});
 		}
 
-		input.addEventListener('input', autosize);
+		Array.prototype.forEach.call(stars, function (star) {
+			star.addEventListener('click', function () {
+				rate(parseInt(star.getAttribute('data-value'), 10) || 0);
+			});
+		});
+
+		input.addEventListener('input', function () {
+			autosize();
+
+			if (input.value.trim()) {
+				notifyTyping();
+			}
+		});
+
 		input.addEventListener('keydown', function (event) {
 			if ('Enter' === event.key && !event.shiftKey && !event.isComposing) {
 				event.preventDefault();
@@ -498,8 +664,11 @@
 			}
 		});
 
+		setState(config.state, noticeEl ? noticeEl.textContent : '');
+
 		if (token) {
 			showContact(false);
+			form.hidden = false;
 			poll();
 		} else {
 			showContact(true);

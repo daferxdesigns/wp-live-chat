@@ -3,7 +3,7 @@
  * Plugin Name:       Live Chat for WordPress
  * Plugin URI:        https://example.com/wp-live-chat
  * Description:       A self-hosted live chat widget with an agent dashboard. No third-party service or account required.
- * Version:           1.3.0
+ * Version:           1.4.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            DaferX
@@ -15,13 +15,14 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WPLC_VERSION', '1.3.0' );
+define( 'WPLC_VERSION', '1.4.0' );
 define( 'WPLC_FILE', __FILE__ );
 define( 'WPLC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'WPLC_URL', plugin_dir_url( __FILE__ ) );
 
 require_once WPLC_PATH . 'includes/class-wplc-license.php';
 require_once WPLC_PATH . 'includes/class-wplc-db.php';
+require_once WPLC_PATH . 'includes/class-wplc-hours.php';
 require_once WPLC_PATH . 'includes/class-wplc-presence.php';
 require_once WPLC_PATH . 'includes/class-wplc-ajax.php';
 require_once WPLC_PATH . 'includes/class-wplc-frontend.php';

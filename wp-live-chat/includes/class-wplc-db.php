@@ -15,7 +15,7 @@ class WPLC_DB {
 	/**
 	 * Schema version. Bump when the table definitions change.
 	 */
-	const DB_VERSION = '1.1.0';
+	const DB_VERSION = '1.2.0';
 
 	/**
 	 * Conversations table name.
@@ -44,15 +44,104 @@ class WPLC_DB {
 	 */
 	public static function default_settings() {
 		return array(
-			'enabled'       => 1,
-			'widget_title'  => __( 'Chat with us', 'wp-live-chat' ),
-			'greeting'      => __( 'Hi there! How can we help you today?', 'wp-live-chat' ),
-			'away_message'  => __( 'We are away right now, but leave a message and we will reply as soon as we are back.', 'wp-live-chat' ),
-			'accent_color'  => '#2563eb',
-			'position'      => 'right',
-			'collect_email' => 1,
-			'poll_interval' => 5,
-			'delete_data'   => 0,
+			'enabled'        => 1,
+			'widget_title'   => __( 'Chat with us', 'wp-live-chat' ),
+			'greeting'       => __( 'Hi there! How can we help you today?', 'wp-live-chat' ),
+			'away_message'   => __( 'We are away right now, but leave a message and we will reply as soon as we are back.', 'wp-live-chat' ),
+			'closed_message' => __( 'We are closed at the moment. Leave your details and we will get back to you as soon as we open.', 'wp-live-chat' ),
+			'accent_color'   => '#2563eb',
+			'launcher_color' => '#2563eb',
+			'launcher_icon'  => 'chat',
+			'position'       => 'right',
+			'collect_email'  => 1,
+			'poll_interval'  => 5,
+			'delete_data'    => 0,
+			'hours_enabled'  => 0,
+			'hours'          => self::default_hours(),
+			'offline_reply'  => __( 'Thanks for getting in touch. Our team is offline at the moment, but we have your details and will reply as soon as we open.', 'wp-live-chat' ),
+			'quick_replies'  => '',
+			'admin_sound'    => 1,
+			'rating_enabled' => 1,
+		);
+	}
+
+	/**
+	 * Default weekly opening schedule: weekdays 9–5, weekends closed.
+	 *
+	 * @return array
+	 */
+	public static function default_hours() {
+		$hours = array();
+
+		foreach ( array( 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun' ) as $key ) {
+			$hours[ $key ] = array(
+				'open'   => '09:00',
+				'close'  => '17:00',
+				'closed' => in_array( $key, array( 'sat', 'sun' ), true ) ? 1 : 0,
+			);
+		}
+
+		return $hours;
+	}
+
+	/**
+	 * Coerce a stored schedule into seven complete day entries.
+	 *
+	 * @param mixed $hours Raw schedule.
+	 * @return array
+	 */
+	public static function normalize_hours( $hours ) {
+		$defaults = self::default_hours();
+		$hours    = is_array( $hours ) ? $hours : array();
+		$output   = array();
+
+		foreach ( $defaults as $key => $day ) {
+			$row = isset( $hours[ $key ] ) && is_array( $hours[ $key ] ) ? $hours[ $key ] : array();
+
+			$open  = self::normalize_time( isset( $row['open'] ) ? $row['open'] : '' );
+			$close = self::normalize_time( isset( $row['close'] ) ? $row['close'] : '' );
+
+			$output[ $key ] = array(
+				'open'   => '' !== $open ? $open : $day['open'],
+				'close'  => '' !== $close ? $close : $day['close'],
+				'closed' => empty( $row['closed'] ) ? 0 : 1,
+			);
+		}
+
+		return $output;
+	}
+
+	/**
+	 * Normalise a submitted time to H:i, or an empty string when unusable.
+	 *
+	 * @param string $value Raw time such as 9:00, 09:00 or 09:00:00.
+	 * @return string
+	 */
+	public static function normalize_time( $value ) {
+		$value = trim( (string) $value );
+
+		if ( ! preg_match( '/^(\d{1,2}):(\d{2})/', $value, $match ) ) {
+			return '';
+		}
+
+		$hour   = max( 0, min( 23, (int) $match[1] ) );
+		$minute = max( 0, min( 59, (int) $match[2] ) );
+
+		return sprintf( '%02d:%02d', $hour, $minute );
+	}
+
+	/**
+	 * Lead stages offered in the dashboard.
+	 *
+	 * @return array
+	 */
+	public static function lead_statuses() {
+		return array(
+			'new'       => __( 'New', 'wp-live-chat' ),
+			'contacted' => __( 'Contacted', 'wp-live-chat' ),
+			'qualified' => __( 'Qualified', 'wp-live-chat' ),
+			'won'       => __( 'Won', 'wp-live-chat' ),
+			'lost'      => __( 'Lost', 'wp-live-chat' ),
 		);
 	}
 
@@ -72,6 +161,24 @@ class WPLC_DB {
 
 		$settings['poll_interval'] = max( 2, min( 30, (int) $settings['poll_interval'] ) );
 		$settings['position']      = 'left' === $settings['position'] ? 'left' : 'right';
+		$settings['hours']         = self::normalize_hours( $settings['hours'] );
+
+		if ( ! in_array( $settings['launcher_icon'], array( 'chat', 'headset', 'question', 'dots' ), true ) ) {
+			$settings['launcher_icon'] = 'chat';
+		}
+
+		$accent = sanitize_hex_color( $settings['accent_color'] );
+		if ( ! $accent ) {
+			$accent = '#2563eb';
+		}
+
+		$launcher = sanitize_hex_color( $settings['launcher_color'] );
+		if ( ! $launcher ) {
+			$launcher = $accent;
+		}
+
+		$settings['accent_color']   = $accent;
+		$settings['launcher_color'] = $launcher;
 
 		return $settings;
 	}
@@ -95,16 +202,20 @@ class WPLC_DB {
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 				visitor_token char(32) NOT NULL,
 				visitor_name varchar(100) NOT NULL DEFAULT '',
+				visitor_last_name varchar(100) NOT NULL DEFAULT '',
 				visitor_email varchar(190) NOT NULL DEFAULT '',
 				visitor_phone varchar(40) NOT NULL DEFAULT '',
 				page_url varchar(255) NOT NULL DEFAULT '',
 				status varchar(20) NOT NULL DEFAULT 'open',
+				lead_status varchar(20) NOT NULL DEFAULT 'new',
+				rating tinyint(3) NOT NULL DEFAULT 0,
 				created_at datetime NOT NULL,
 				updated_at datetime NOT NULL,
 				last_message_at datetime NOT NULL,
 				PRIMARY KEY  (id),
 				UNIQUE KEY visitor_token (visitor_token),
 				KEY status (status),
+				KEY lead_status (lead_status),
 				KEY last_message_at (last_message_at)
 			) {$charset_collate};"
 		);
@@ -150,14 +261,15 @@ class WPLC_DB {
 	/**
 	 * Store a new conversation, including the greeting message.
 	 *
-	 * @param string $token    Random 32 character visitor token.
-	 * @param string $page_url Page the visitor started from.
-	 * @param string $name     Visitor name, optional.
-	 * @param string $email    Visitor email, required by the start endpoint.
-	 * @param string $phone    Visitor contact number, required by the start endpoint.
+	 * @param string $token      Random 32 character visitor token.
+	 * @param string $page_url   Page the visitor started from.
+	 * @param string $first_name Visitor first name, required by the start endpoint.
+	 * @param string $last_name  Visitor last name, required by the start endpoint.
+	 * @param string $email      Visitor email, required by the start endpoint.
+	 * @param string $phone      Visitor contact number, required by the start endpoint.
 	 * @return int Conversation ID.
 	 */
-	public static function create_conversation( $token, $page_url = '', $name = '', $email = '', $phone = '' ) {
+	public static function create_conversation( $token, $page_url = '', $first_name = '', $last_name = '', $email = '', $phone = '' ) {
 		global $wpdb;
 
 		$now = current_time( 'mysql', true );
@@ -165,17 +277,19 @@ class WPLC_DB {
 		$wpdb->insert(
 			self::conversations_table(),
 			array(
-				'visitor_token'   => $token,
-				'visitor_name'    => substr( $name, 0, 100 ),
-				'visitor_email'   => substr( $email, 0, 190 ),
-				'visitor_phone'   => substr( $phone, 0, 40 ),
-				'page_url'        => substr( $page_url, 0, 255 ),
-				'status'          => 'open',
-				'created_at'      => $now,
-				'updated_at'      => $now,
-				'last_message_at' => $now,
+				'visitor_token'     => $token,
+				'visitor_name'      => substr( $first_name, 0, 100 ),
+				'visitor_last_name' => substr( $last_name, 0, 100 ),
+				'visitor_email'     => substr( $email, 0, 190 ),
+				'visitor_phone'     => substr( $phone, 0, 40 ),
+				'page_url'          => substr( $page_url, 0, 255 ),
+				'status'            => 'open',
+				'lead_status'       => 'new',
+				'created_at'        => $now,
+				'updated_at'        => $now,
+				'last_message_at'   => $now,
 			),
-			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
+			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
 		);
 
 		$conversation_id = (int) $wpdb->insert_id;
@@ -183,6 +297,11 @@ class WPLC_DB {
 
 		if ( $conversation_id && '' !== trim( $settings['greeting'] ) ) {
 			self::add_message( $conversation_id, 'agent', 0, $settings['greeting'] );
+		}
+
+		// Outside business hours the visitor still gets an answer straight away.
+		if ( $conversation_id && ! WPLC_Hours::is_open() && '' !== trim( (string) $settings['offline_reply'] ) ) {
+			self::add_message( $conversation_id, 'agent', 0, (string) $settings['offline_reply'] );
 		}
 
 		return $conversation_id;
@@ -366,30 +485,243 @@ class WPLC_DB {
 	 * Save visitor details on a conversation.
 	 *
 	 * @param int    $conversation_id Conversation ID.
-	 * @param string $name            Visitor name.
+	 * @param string $first_name      Visitor first name.
+	 * @param string $last_name       Visitor last name.
 	 * @param string $email           Visitor email.
 	 * @param string $phone           Visitor contact number.
 	 * @return void
 	 */
-	public static function update_visitor( $conversation_id, $name, $email, $phone = '' ) {
+	public static function update_visitor( $conversation_id, $first_name, $last_name, $email, $phone = '' ) {
 		global $wpdb;
 
 		$wpdb->update(
 			self::conversations_table(),
 			array(
-				'visitor_name'  => $name,
-				'visitor_email' => $email,
-				'visitor_phone' => $phone,
-				'updated_at'    => current_time( 'mysql', true ),
+				'visitor_name'      => $first_name,
+				'visitor_last_name' => $last_name,
+				'visitor_email'     => $email,
+				'visitor_phone'     => $phone,
+				'updated_at'        => current_time( 'mysql', true ),
 			),
 			array( 'id' => $conversation_id ),
-			array( '%s', '%s', '%s', '%s' ),
+			array( '%s', '%s', '%s', '%s', '%s' ),
 			array( '%d' )
 		);
 	}
 
 	/**
-	 * Conversation list with unread counts and last message previews.
+	 * Full name of a conversation's visitor, or “Guest”.
+	 *
+	 * @param object $row Conversation row.
+	 * @return string
+	 */
+	public static function display_name( $row ) {
+		$first = isset( $row->visitor_name ) ? trim( (string) $row->visitor_name ) : '';
+		$last  = isset( $row->visitor_last_name ) ? trim( (string) $row->visitor_last_name ) : '';
+		$name  = trim( $first . ' ' . $last );
+
+		return '' !== $name ? $name : __( 'Guest', 'wp-live-chat' );
+	}
+
+	/**
+	 * Change a conversation's lead stage.
+	 *
+	 * @param int    $conversation_id Conversation ID.
+	 * @param string $lead_status     new|contacted|qualified|won|lost.
+	 * @return bool
+	 */
+	public static function set_lead_status( $conversation_id, $lead_status ) {
+		global $wpdb;
+
+		if ( ! array_key_exists( $lead_status, self::lead_statuses() ) ) {
+			return false;
+		}
+
+		$wpdb->update(
+			self::conversations_table(),
+			array(
+				'lead_status' => $lead_status,
+				'updated_at'  => current_time( 'mysql', true ),
+			),
+			array( 'id' => $conversation_id ),
+			array( '%s', '%s' ),
+			array( '%d' )
+		);
+
+		return true;
+	}
+
+	/**
+	 * Store the visitor's satisfaction rating, once per conversation.
+	 *
+	 * @param int $conversation_id Conversation ID.
+	 * @param int $rating          1–5.
+	 * @return bool
+	 */
+	public static function set_rating( $conversation_id, $rating ) {
+		global $wpdb;
+
+		$rating = max( 1, min( 5, (int) $rating ) );
+
+		$row = self::get_conversation( $conversation_id );
+
+		if ( ! $row || (int) $row->rating > 0 ) {
+			return false;
+		}
+
+		$wpdb->update(
+			self::conversations_table(),
+			array( 'rating' => $rating ),
+			array( 'id' => $conversation_id ),
+			array( '%d' ),
+			array( '%d' )
+		);
+
+		return true;
+	}
+
+	/**
+	 * WHERE clause and parameters shared by the lead queries.
+	 *
+	 * @param array $args search, lead_status, status.
+	 * @return array
+	 */
+	private static function leads_where( $args ) {
+		global $wpdb;
+
+		$where  = '1=1';
+		$params = array();
+
+		$search = trim( (string) $args['search'] );
+
+		if ( '' !== $search ) {
+			$like    = '%' . $wpdb->esc_like( $search ) . '%';
+			$where  .= ' AND ( c.visitor_name LIKE %s OR c.visitor_last_name LIKE %s OR c.visitor_email LIKE %s OR c.visitor_phone LIKE %s OR c.visitor_token LIKE %s )';
+			$params[] = $like;
+			$params[] = $like;
+			$params[] = $like;
+			$params[] = $like;
+			$params[] = $like;
+		}
+
+		if ( array_key_exists( (string) $args['lead_status'], self::lead_statuses() ) ) {
+			$where   .= ' AND c.lead_status = %s';
+			$params[] = (string) $args['lead_status'];
+		}
+
+		if ( in_array( (string) $args['status'], array( 'open', 'closed' ), true ) ) {
+			$where   .= ' AND c.status = %s';
+			$params[] = (string) $args['status'];
+		}
+
+		return array( $where, $params );
+	}
+
+	/**
+	 * Paged lead list with message counts.
+	 *
+	 * @param array $args search, lead_status, status, per_page, page, orderby, order.
+	 * @return array
+	 */
+	public static function get_leads( $args = array() ) {
+		global $wpdb;
+
+		$args = wp_parse_args(
+			$args,
+			array(
+				'search'      => '',
+				'lead_status' => '',
+				'status'      => '',
+				'per_page'    => 25,
+				'page'        => 1,
+				'orderby'     => 'created_at',
+				'order'       => 'desc',
+			)
+		);
+
+		$conversations = self::conversations_table();
+		$messages      = self::messages_table();
+
+		list( $where, $params ) = self::leads_where( $args );
+
+		$per_page = max( 1, min( 200, (int) $args['per_page'] ) );
+		$page     = max( 1, (int) $args['page'] );
+		$offset   = ( $page - 1 ) * $per_page;
+
+		$orderby = in_array( $args['orderby'], array( 'created_at', 'last_message_at', 'visitor_name' ), true )
+			? $args['orderby']
+			: 'created_at';
+		$order   = 'asc' === strtolower( (string) $args['order'] ) ? 'ASC' : 'DESC';
+
+		$params[] = $per_page;
+		$params[] = $offset;
+
+		$sql = $wpdb->prepare(
+			"SELECT c.*,
+				( SELECT COUNT(*) FROM {$messages} m WHERE m.conversation_id = c.id ) AS message_count,
+				( SELECT m.body FROM {$messages} m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1 ) AS last_message
+			FROM {$conversations} c
+			WHERE {$where}
+			ORDER BY c.{$orderby} {$order}
+			LIMIT %d OFFSET %d",
+			$params
+		);
+
+		return (array) $wpdb->get_results( $sql );
+	}
+
+	/**
+	 * Number of leads matching the same filters as get_leads().
+	 *
+	 * @param array $args search, lead_status, status.
+	 * @return int
+	 */
+	public static function count_leads( $args = array() ) {
+		global $wpdb;
+
+		$args = wp_parse_args(
+			$args,
+			array(
+				'search'      => '',
+				'lead_status' => '',
+				'status'      => '',
+			)
+		);
+
+		list( $where, $params ) = self::leads_where( $args );
+
+		$sql = 'SELECT COUNT(*) FROM ' . self::conversations_table() . ' c WHERE ' . $where;
+
+		if ( $params ) {
+			$sql = $wpdb->prepare( $sql, $params );
+		}
+
+		return (int) $wpdb->get_var( $sql );
+	}
+
+	/**
+	 * Summary figures for the Leads screen.
+	 *
+	 * @return array
+	 */
+	public static function lead_totals() {
+		global $wpdb;
+
+		$conversations = self::conversations_table();
+		$week_ago      = gmdate( 'Y-m-d H:i:s', time() - ( 7 * DAY_IN_SECONDS ) );
+
+		return array(
+			'total'    => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$conversations}" ),
+			'week'     => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$conversations} WHERE created_at >= %s", $week_ago ) ),
+			'new'      => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$conversations} WHERE lead_status = %s", 'new' ) ),
+			'won'      => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$conversations} WHERE lead_status = %s", 'won' ) ),
+			'rating'   => (float) $wpdb->get_var( "SELECT AVG(rating) FROM {$conversations} WHERE rating > 0" ),
+			'rated'    => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$conversations} WHERE rating > 0" ),
+		);
+	}
+
+	/**
+	 * Lead list with unread counts and last message previews.
 	 *
 	 * @param string $status all|open|closed.
 	 * @param string $search Name, email or token fragment.

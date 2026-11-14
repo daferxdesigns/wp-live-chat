@@ -19,9 +19,11 @@ class WPLC_Ajax {
 	 */
 	public static function init() {
 		$public = array(
-			'wplc_start' => 'start',
-			'wplc_poll'  => 'poll',
-			'wplc_send'  => 'send',
+			'wplc_start'  => 'start',
+			'wplc_poll'   => 'poll',
+			'wplc_send'   => 'send',
+			'wplc_typing' => 'typing',
+			'wplc_rate'   => 'rate',
 		);
 
 		foreach ( $public as $action => $method ) {
@@ -34,6 +36,8 @@ class WPLC_Ajax {
 			'wplc_admin_thread'  => 'admin_thread',
 			'wplc_admin_reply'   => 'admin_reply',
 			'wplc_admin_status'  => 'admin_status',
+			'wplc_admin_typing'  => 'admin_typing',
+			'wplc_admin_lead'    => 'admin_lead',
 			'wplc_heartbeat'     => 'heartbeat',
 		);
 
@@ -113,6 +117,69 @@ class WPLC_Ajax {
 	}
 
 	/**
+	 * Transient key for one side's typing flag.
+	 *
+	 * @param int    $conversation_id Conversation ID.
+	 * @param string $side            visitor|agent.
+	 * @return string
+	 */
+	private static function typing_key( $conversation_id, $side ) {
+		return 'wplc_typing_' . ( 'agent' === $side ? 'a' : 'v' ) . '_' . (int) $conversation_id;
+	}
+
+	/**
+	 * Flag one side as typing for a few seconds.
+	 *
+	 * @param int    $conversation_id Conversation ID.
+	 * @param string $side            visitor|agent.
+	 * @return void
+	 */
+	private static function set_typing( $conversation_id, $side ) {
+		set_transient( self::typing_key( $conversation_id, $side ), 1, 6 );
+	}
+
+	/**
+	 * Whether the other side is typing right now.
+	 *
+	 * @param int    $conversation_id Conversation ID.
+	 * @param string $side            Side to look up.
+	 * @return bool
+	 */
+	private static function is_typing( $conversation_id, $side ) {
+		return (bool) get_transient( self::typing_key( $conversation_id, $side ) );
+	}
+
+	/**
+	 * Everything the widget needs after a poll or a new conversation.
+	 *
+	 * @param object $conversation Conversation row.
+	 * @param array  $messages     Formatted messages.
+	 * @return array
+	 */
+	private static function visitor_payload( $conversation, $messages ) {
+		$settings = WPLC_DB::get_settings();
+		$hours    = WPLC_Hours::is_open();
+		$online   = $hours && WPLC_Presence::is_online();
+		$notice   = '';
+
+		if ( ! $online ) {
+			$notice = $hours ? (string) $settings['away_message'] : WPLC_Hours::closed_notice();
+		}
+
+		return array(
+			'token'      => (string) $conversation->visitor_token,
+			'status'     => (string) $conversation->status,
+			'online'     => $online,
+			'hours_open' => $hours,
+			'notice'     => $notice,
+			'typing'     => self::is_typing( (int) $conversation->id, 'agent' ),
+			'rating'     => (int) $conversation->rating,
+			'rating_on'  => ! empty( $settings['rating_enabled'] ),
+			'messages'   => $messages,
+		);
+	}
+
+	/**
 	 * Poll a conversation, creating it on first contact.
 	 *
 	 * @return void
@@ -149,14 +216,7 @@ class WPLC_Ajax {
 			$messages[] = WPLC_DB::format_message( $row );
 		}
 
-		wp_send_json_success(
-			array(
-				'token'    => $conversation->visitor_token,
-				'status'   => $conversation->status,
-				'online'   => WPLC_Presence::is_online(),
-				'messages' => $messages,
-			)
-		);
+		wp_send_json_success( self::visitor_payload( $conversation, $messages ) );
 	}
 
 	/**
@@ -170,10 +230,49 @@ class WPLC_Ajax {
 	public static function start() {
 		self::verify_public_nonce();
 
-		$name  = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
+		$first = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
+		$last  = isset( $_POST['last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['last_name'] ) ) : '';
 		$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
 		$phone = isset( $_POST['phone'] ) ? sanitize_text_field( wp_unslash( $_POST['phone'] ) ) : '';
 		$page  = isset( $_POST['page'] ) ? esc_url_raw( wp_unslash( $_POST['page'] ) ) : '';
+
+		$first = mb_substr( $first, 0, 100 );
+		$last  = mb_substr( $last, 0, 100 );
+
+		// Lead quality: a conversation always carries a first and a last name.
+		if ( '' === $first ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'name',
+					'message' => __( 'Please enter your first name.', 'wp-live-chat' ),
+				),
+				400
+			);
+		}
+
+		if ( '' === $last ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'last_name',
+					'message' => __( 'Please enter your last name.', 'wp-live-chat' ),
+				),
+				400
+			);
+		}
+
+		// Contact-detail spam guard: five new conversations per address per 10 minutes.
+		$start_key = 'wplc_start_' . md5( self::client_ip() );
+		$starts    = (int) get_transient( $start_key );
+
+		if ( $starts >= 5 ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'slow_down',
+					'message' => __( 'Too many chats started from this connection. Please try again in a few minutes.', 'wp-live-chat' ),
+				),
+				429
+			);
+		}
 
 		if ( ! is_email( $email ) ) {
 			wp_send_json_error(
@@ -197,11 +296,14 @@ class WPLC_Ajax {
 			);
 		}
 
+		set_transient( $start_key, $starts + 1, 10 * MINUTE_IN_SECONDS );
+
 		$token           = bin2hex( random_bytes( 16 ) );
 		$conversation_id = (int) WPLC_DB::create_conversation(
 			$token,
 			$page,
-			mb_substr( $name, 0, 100 ),
+			$first,
+			$last,
 			mb_substr( $email, 0, 190 ),
 			mb_substr( trim( $phone ), 0, 40 )
 		);
@@ -220,14 +322,84 @@ class WPLC_Ajax {
 			$messages[] = WPLC_DB::format_message( $row );
 		}
 
-		wp_send_json_success(
-			array(
-				'token'    => $token,
-				'status'   => $conversation ? (string) $conversation->status : 'open',
-				'online'   => WPLC_Presence::is_online(),
-				'messages' => $messages,
-			)
-		);
+		if ( ! $conversation ) {
+			wp_send_json_error(
+				array( 'message' => __( 'Could not start the chat. Please try again.', 'wp-live-chat' ) ),
+				500
+			);
+		}
+
+		wp_send_json_success( self::visitor_payload( $conversation, $messages ) );
+	}
+
+	/**
+	 * Flag the visitor as typing so the dashboard can show an indicator.
+	 *
+	 * @return void
+	 */
+	public static function typing() {
+		self::verify_public_nonce();
+
+		$token = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : '';
+
+		$conversation = self::is_valid_token( $token ) ? WPLC_DB::get_conversation_by_token( $token ) : null;
+
+		if ( ! $conversation || 'open' !== $conversation->status ) {
+			wp_send_json_success( array( 'typing' => false ) );
+		}
+
+		self::set_typing( (int) $conversation->id, 'visitor' );
+
+		wp_send_json_success( array( 'typing' => true ) );
+	}
+
+	/**
+	 * Store the visitor's satisfaction rating for a conversation.
+	 *
+	 * @return void
+	 */
+	public static function rate() {
+		self::verify_public_nonce();
+
+		$settings = WPLC_DB::get_settings();
+
+		if ( empty( $settings['rating_enabled'] ) ) {
+			wp_send_json_error(
+				array( 'message' => __( 'Ratings are switched off.', 'wp-live-chat' ) ),
+				403
+			);
+		}
+
+		$token  = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : '';
+		$rating = isset( $_POST['rating'] ) ? absint( $_POST['rating'] ) : 0;
+
+		$conversation = self::is_valid_token( $token ) ? WPLC_DB::get_conversation_by_token( $token ) : null;
+
+		if ( ! $conversation ) {
+			wp_send_json_error(
+				array( 'message' => __( 'Conversation not found.', 'wp-live-chat' ) ),
+				404
+			);
+		}
+
+		if ( $rating < 1 || $rating > 5 ) {
+			wp_send_json_error(
+				array( 'message' => __( 'Please choose a rating from 1 to 5.', 'wp-live-chat' ) ),
+				400
+			);
+		}
+
+		if ( ! WPLC_DB::set_rating( (int) $conversation->id, $rating ) ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'already',
+					'message' => __( 'Thanks — this chat has already been rated.', 'wp-live-chat' ),
+				),
+				409
+			);
+		}
+
+		wp_send_json_success( array( 'rating' => max( 1, min( 5, $rating ) ) ) );
 	}
 
 	/**
@@ -309,6 +481,8 @@ class WPLC_Ajax {
 		$message_id = WPLC_DB::add_message( $conversation_id, 'visitor', get_current_user_id(), $body );
 		$message    = WPLC_DB::get_message( $message_id );
 
+		delete_transient( self::typing_key( $conversation_id, 'visitor' ) );
+
 		wp_send_json_success(
 			array(
 				'message' => $message ? WPLC_DB::format_message( $message ) : null,
@@ -332,10 +506,12 @@ class WPLC_Ajax {
 		foreach ( $rows as $row ) {
 			$threads[] = array(
 				'id'      => (int) $row->id,
-				'name'    => '' !== $row->visitor_name ? $row->visitor_name : __( 'Guest', 'wp-live-chat' ),
+				'name'    => WPLC_DB::display_name( $row ),
 				'email'   => (string) $row->visitor_email,
 				'phone'   => (string) $row->visitor_phone,
 				'status'  => (string) $row->status,
+				'lead'    => (string) $row->lead_status,
+				'rating'  => (int) $row->rating,
 				'unread'  => (int) $row->unread,
 				'preview' => wp_trim_words( (string) $row->last_message, 12, '…' ),
 				'time'    => (int) strtotime( $row->last_message_at . ' UTC' ),
@@ -380,11 +556,16 @@ class WPLC_Ajax {
 			array(
 				'conversation' => array(
 					'id'      => (int) $row->id,
-					'name'    => '' !== $row->visitor_name ? $row->visitor_name : __( 'Guest', 'wp-live-chat' ),
+					'name'    => WPLC_DB::display_name( $row ),
+					'first'   => (string) $row->visitor_name,
+					'last'    => (string) $row->visitor_last_name,
 					'email'   => (string) $row->visitor_email,
 					'phone'   => (string) $row->visitor_phone,
 					'page'    => (string) $row->page_url,
 					'status'  => (string) $row->status,
+					'lead'    => (string) $row->lead_status,
+					'rating'  => (int) $row->rating,
+					'typing'  => self::is_typing( $id, 'visitor' ),
 					'created' => (int) strtotime( $row->created_at . ' UTC' ),
 				),
 				'messages'     => $messages,
@@ -423,6 +604,8 @@ class WPLC_Ajax {
 
 		$message_id = WPLC_DB::add_message( $id, 'agent', get_current_user_id(), mb_substr( $body, 0, 2000 ) );
 		$message    = WPLC_DB::get_message( $message_id );
+
+		delete_transient( self::typing_key( $id, 'agent' ) );
 
 		if ( 'open' !== $row->status ) {
 			WPLC_DB::set_status( $id, 'open' );
@@ -480,9 +663,60 @@ class WPLC_Ajax {
 
 		wp_send_json_success(
 			array(
-				'online' => true,
-				'agents' => WPLC_Presence::count(),
+				'online'     => true,
+				'agents'     => WPLC_Presence::count(),
+				'hours_open' => WPLC_Hours::is_open(),
 			)
 		);
+	}
+
+	/**
+	 * Flag the agent as typing so the visitor sees an indicator.
+	 *
+	 * @return void
+	 */
+	public static function admin_typing() {
+		self::verify_admin();
+
+		$id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
+
+		if ( ! $id || ! WPLC_DB::get_conversation( $id ) ) {
+			wp_send_json_error(
+				array( 'message' => __( 'Conversation not found.', 'wp-live-chat' ) ),
+				404
+			);
+		}
+
+		self::set_typing( $id, 'agent' );
+
+		wp_send_json_success( array( 'typing' => true ) );
+	}
+
+	/**
+	 * Move a conversation through the lead stages.
+	 *
+	 * @return void
+	 */
+	public static function admin_lead() {
+		self::verify_admin();
+
+		$id     = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
+		$status = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : '';
+
+		if ( ! $id || ! WPLC_DB::get_conversation( $id ) ) {
+			wp_send_json_error(
+				array( 'message' => __( 'Conversation not found.', 'wp-live-chat' ) ),
+				404
+			);
+		}
+
+		if ( ! WPLC_DB::set_lead_status( $id, $status ) ) {
+			wp_send_json_error(
+				array( 'message' => __( 'Invalid lead stage.', 'wp-live-chat' ) ),
+				400
+			);
+		}
+
+		wp_send_json_success( array( 'status' => $status ) );
 	}
 }

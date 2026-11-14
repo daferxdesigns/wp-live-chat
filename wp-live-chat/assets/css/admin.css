@@ -375,6 +375,212 @@
 	text-overflow: ellipsis;
 }
 
+/* Conversation header extras: lead stage, rating and typing. */
+
+.wplc-chat-head-side {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex: 0 0 auto;
+}
+
+.wplc-lead-stage {
+	max-width: 130px;
+}
+
+.wplc-chat-rating {
+	color: #dba617;
+	font-size: 14px;
+	letter-spacing: 1px;
+	white-space: nowrap;
+}
+
+.wplc-visitor-typing {
+	display: block;
+	margin-top: 3px;
+	color: #2271b1;
+	font-size: 12px;
+	font-style: italic;
+}
+
+/* Quick replies above the reply box. */
+
+.wplc-quick {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-bottom: 8px;
+}
+
+.wplc-quick-btn {
+	max-width: 100%;
+	padding: 3px 10px;
+	border: 1px solid #dcdcde;
+	border-radius: 999px;
+	background: #f6f7f7;
+	color: #1d2327;
+	font-size: 12px;
+	line-height: 1.6;
+	cursor: pointer;
+}
+
+.wplc-quick-btn:hover {
+	border-color: #2271b1;
+	background: #f0f6fc;
+	color: #0a4b78;
+}
+
+.wplc-sound {
+	min-width: 38px;
+	padding: 0 8px !important;
+	line-height: 2;
+	opacity: 0.45;
+}
+
+.wplc-sound.is-on {
+	opacity: 1;
+}
+
+/* Leads screen. */
+
+.wplc-leads .wplc-export {
+	margin-left: auto;
+}
+
+.wplc-lead-stats {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 12px;
+	margin: 16px 0;
+}
+
+.wplc-stat {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 12px 14px;
+	border: 1px solid #dcdcde;
+	border-left: 3px solid #2271b1;
+	border-radius: 8px;
+	background: #fff;
+}
+
+.wplc-stat span {
+	color: #646970;
+	font-size: 12px;
+}
+
+.wplc-stat strong {
+	color: #1d2327;
+	font-size: 20px;
+	line-height: 1.2;
+}
+
+.wplc-lead-filters {
+	justify-content: flex-start;
+	margin-bottom: 12px;
+}
+
+.wplc-lead-count {
+	color: #646970;
+	font-size: 12px;
+}
+
+.wplc-leads-table {
+	margin-top: 8px;
+}
+
+.wplc-leads-table th {
+	font-weight: 600;
+}
+
+.wplc-leads-table td {
+	vertical-align: middle;
+}
+
+.wplc-lead-source {
+	max-width: 220px;
+	overflow: hidden;
+	color: #646970;
+	font-size: 12px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.wplc-stars-static {
+	color: #dba617;
+	letter-spacing: 1px;
+	white-space: nowrap;
+}
+
+.wplc-muted {
+	color: #a7aaad;
+}
+
+.wplc-lead-select.is-saved {
+	border-color: #00a32a;
+	box-shadow: 0 0 0 1px #00a32a;
+}
+
+/* Settings: chat button icons and the hours table. */
+
+.wplc-field-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0 0 10px;
+}
+
+.wplc-icons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin: 0 0 6px;
+	padding: 0;
+	border: 0;
+}
+
+.wplc-icons legend {
+	margin-bottom: 6px;
+	font-weight: 600;
+}
+
+.wplc-icon-choice {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+
+.wplc-hours {
+	max-width: 460px;
+	margin: 10px 0;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+}
+
+.wplc-hours th {
+	width: 110px;
+	padding: 6px 10px;
+}
+
+.wplc-hours td {
+	padding: 6px 10px;
+	vertical-align: middle;
+}
+
+.wplc-hours-closed {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: #646970;
+	font-size: 12px;
+}
+
+.wplc-hours-dash {
+	margin: 0 4px;
+	color: #646970;
+}
+
 @media (max-width: 960px) {
 	.wplc-layout {
 		grid-template-columns: minmax(0, 1fr);
@@ -387,5 +593,13 @@
 
 	.wplc-chat {
 		height: 60vh;
+	}
+
+	.wplc-lead-stats {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.wplc-chat-head {
+		flex-wrap: wrap;
 	}
 }

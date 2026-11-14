@@ -32,3 +32,6 @@ Thumbs.db
 # Downloaded copies of the deployed widget
 preview/widget-live.js
 preview/widget-*.min.js
+
+# Local verification toolchain (portable PHP, scratch harnesses)
+.tools/

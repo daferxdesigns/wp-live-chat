@@ -23,7 +23,7 @@
 </div>
 
 <!-- exactly what WPLC_Frontend::render() prints -->
-<div class="wplc wplc--right" id="wplc-root" data-ajax-url="/stub-ajax" data-nonce="harness" data-poll="5000" data-email="1">
+<div class="wplc wplc--right" id="wplc-root" data-ajax-url="/stub-ajax" data-nonce="harness" data-poll="5000" data-email="1" data-state="online" data-rating="1">
 	<div class="wplc-panel" id="wplc-panel" role="dialog" aria-modal="false" aria-labelledby="wplc-title">
 		<div class="wplc-header">
 			<span class="wplc-avatar" aria-hidden="true">S</span>
@@ -39,12 +39,15 @@
 			</button>
 		</div>
 
-		<p class="wplc-away" id="wplc-away" hidden>We are away right now, but leave a message and we will reply.</p>
+		<p class="wplc-away" id="wplc-notice" hidden>We are away right now, but leave a message and we will reply.</p>
 
 		<form class="wplc-contact" id="wplc-contact" novalidate>
 			<p class="wplc-contact-title">Before we start</p>
-			<p class="wplc-contact-hint">Please share your email address and contact number so we can reply.</p>
-			<input type="text" id="wplc-contact-name" class="wplc-input-text" maxlength="100" placeholder="Your name (optional)" autocomplete="name">
+			<p class="wplc-contact-hint">Please share your name, email address and contact number so we can reply.</p>
+			<div class="wplc-fields">
+				<input type="text" id="wplc-contact-name" class="wplc-input-text" maxlength="100" placeholder="First name" autocomplete="given-name" required>
+				<input type="text" id="wplc-contact-last" class="wplc-input-text" maxlength="100" placeholder="Last name" autocomplete="family-name" required>
+			</div>
 			<input type="email" id="wplc-contact-email" class="wplc-input-text" maxlength="190" placeholder="Your email" autocomplete="email" required>
 			<input type="tel" id="wplc-contact-phone" class="wplc-input-text" maxlength="40" placeholder="Contact number" autocomplete="tel" required>
 			<p class="wplc-error" id="wplc-contact-error" hidden></p>
@@ -52,6 +55,23 @@
 		</form>
 
 		<div class="wplc-messages" id="wplc-messages" role="log" aria-live="polite" hidden></div>
+
+		<p class="wplc-typing" id="wplc-typing" hidden>
+			<span class="wplc-typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+			<span class="wplc-typing-text">typing…</span>
+		</p>
+
+		<div class="wplc-rating" id="wplc-rating" hidden>
+			<p class="wplc-rating-title">How did we do?</p>
+			<div class="wplc-stars" role="group" aria-label="Rate this conversation">
+				<button type="button" class="wplc-star" data-value="1" aria-label="1 star">★</button>
+				<button type="button" class="wplc-star" data-value="2" aria-label="2 stars">★</button>
+				<button type="button" class="wplc-star" data-value="3" aria-label="3 stars">★</button>
+				<button type="button" class="wplc-star" data-value="4" aria-label="4 stars">★</button>
+				<button type="button" class="wplc-star" data-value="5" aria-label="5 stars">★</button>
+			</div>
+			<p class="wplc-rating-thanks" id="wplc-rating-thanks" hidden>Thanks for the feedback!</p>
+		</div>
 
 		<form class="wplc-form" id="wplc-form" novalidate hidden>
 			<div class="wplc-composer">
@@ -85,11 +105,19 @@
 		nonce: 'harness',
 		pollEvery: 5000,
 		collectEmail: true,
+		state: 'online',
+		ratingEnabled: true,
 		i18n: {
-			send: 'Send', placeholder: 'Type your message…', name: 'Your name',
-			email: 'Your email (optional)', closed: 'This conversation is closed.',
+			send: 'Send', placeholder: 'Type your message…', name: 'First name', lastName: 'Last name',
+			email: 'Your email', closed: 'This conversation is closed.',
+			nameRequired: 'Enter your first name.',
+			lastRequired: 'Enter your last name.',
+			emailRequired: 'Enter your email address.',
+			phoneRequired: 'Enter your contact number.',
 			error: 'Message could not be sent. Please try again.',
-			online: 'Online now', away: 'Away'
+			online: 'Online now', away: 'Away', closedStatus: 'Closed',
+			typing: 'typing…', rateTitle: 'How did we do?', rateThanks: 'Thanks for the feedback!',
+			rateError: 'Your rating could not be saved.'
 		}
 	};
 
@@ -100,7 +128,14 @@
 	window.fetch = function (url, options) {
 		var body = options && options.body ? String(options.body) : '';
 		var action = (body.match(/action=([a-z_]+)/) || [])[1] || '';
-		var data = { token: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', status: 'open', online: true, messages: [] };
+		var data = {
+			token: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', status: 'open', online: true,
+			hours_open: true, notice: '', typing: false, rating: 0, rating_on: true, messages: []
+		};
+
+		if (action === 'wplc_rate') {
+			data = { rating: parseInt((body.match(/rating=(\d)/) || [])[1], 10) || 5 };
+		}
 
 		if (action === 'wplc_start') {
 			data.messages = [{ id: 1, sender: 'agent', body: 'Hi there! How can we help you today?', time: Math.floor(Date.now() / 1000), author: '' }];

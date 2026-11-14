@@ -25,6 +25,11 @@
 	var statusEl = document.getElementById('wplc-agent-status');
 	var statusText = document.getElementById('wplc-agent-status-text');
 	var filters = document.querySelectorAll('.wplc-filter');
+	var soundBtn = document.getElementById('wplc-sound');
+	var leadSelect = document.getElementById('wplc-lead-stage');
+	var ratingEl = document.getElementById('wplc-chat-rating');
+	var typingEl = document.getElementById('wplc-visitor-typing');
+	var quickEl = document.getElementById('wplc-quick');
 
 	if (!listEl || !messagesEl) {
 		return;
@@ -40,6 +45,18 @@
 	var loading = false;
 	var searchTimer = null;
 	var listTimer = null;
+	var unreadTotal = 0;
+	var typingSent = 0;
+	var audioCtx = null;
+	var baseTitle = document.title;
+	var soundOn = config.sound === undefined ? true : !!parseInt(config.sound, 10);
+
+	try {
+		var storedSound = window.sessionStorage.getItem('wplc_sound');
+		if (storedSound !== null) {
+			soundOn = '1' === storedSound;
+		}
+	} catch (e) {}
 
 	function request(action, data, done, fail) {
 		var body = new URLSearchParams();
@@ -97,6 +114,56 @@
 		} catch (e) {
 			return url;
 		}
+	}
+
+	function stars(value) {
+		var rating = parseInt(value, 10) || 0;
+		var on = '';
+		var off = '';
+		var index = 0;
+
+		for (index = 0; index < rating; index++) {
+			on += '★';
+		}
+
+		for (index = rating; index < 5; index++) {
+			off += '☆';
+		}
+
+		return on + off;
+	}
+
+	function beep() {
+		if (!soundOn) {
+			return;
+		}
+
+		try {
+			var AudioCtx = window.AudioContext || window.webkitAudioContext;
+
+			if (!AudioCtx) {
+				return;
+			}
+
+			if (!audioCtx) {
+				audioCtx = new AudioCtx();
+			}
+
+			var osc = audioCtx.createOscillator();
+			var gain = audioCtx.createGain();
+
+			osc.type = 'sine';
+			osc.frequency.value = 880;
+			gain.gain.value = 0.06;
+			osc.connect(gain);
+			gain.connect(audioCtx.destination);
+			osc.start();
+			osc.stop(audioCtx.currentTime + 0.14);
+		} catch (e) {}
+	}
+
+	function applyTitle(unread) {
+		document.title = unread > 0 ? '(' + unread + ') ' + baseTitle : baseTitle;
 	}
 
 	function renderThreads(threads) {
@@ -177,6 +244,15 @@
 	function refreshThreads() {
 		request('wplc_admin_threads', { status: filter, search: search }, function (data) {
 			renderThreads(data.threads || []);
+
+			var total = parseInt(data.unread, 10) || 0;
+
+			if (total > unreadTotal) {
+				beep();
+			}
+
+			unreadTotal = total;
+			applyTitle(total);
 		}, function () {});
 	}
 
@@ -224,6 +300,24 @@
 		}
 		metaEl.textContent = bits.join(' · ');
 
+		if (typingEl) {
+			typingEl.hidden = !conversation.typing;
+			typingEl.textContent = conversation.typing
+				? (i18n.visitorTyping || '%s is typing…').replace('%s', conversation.name)
+				: '';
+		}
+
+		if (ratingEl) {
+			var rating = parseInt(conversation.rating, 10) || 0;
+			ratingEl.textContent = rating > 0 ? stars(rating) : '';
+			ratingEl.title = rating > 0 ? rating + '/5' : (i18n.noRating || '');
+		}
+
+		if (leadSelect) {
+			leadSelect.disabled = false;
+			leadSelect.value = conversation.lead || 'new';
+		}
+
 		statusBtn.disabled = false;
 		statusBtn.textContent = 'open' === conversation.status
 			? (i18n.close || 'Close conversation')
@@ -263,6 +357,15 @@
 		}
 		if (chatBody) {
 			chatBody.hidden = false;
+		}
+		if (typingEl) {
+			typingEl.hidden = true;
+		}
+		if (ratingEl) {
+			ratingEl.textContent = '';
+		}
+		if (leadSelect) {
+			leadSelect.disabled = true;
 		}
 
 		statusBtn.disabled = true;
@@ -308,6 +411,75 @@
 		});
 	}
 
+	function notifyTyping() {
+		if (!currentId) {
+			return;
+		}
+
+		var now = Date.now();
+
+		if (now - typingSent < 3500) {
+			return;
+		}
+
+		typingSent = now;
+		request('wplc_admin_typing', { id: currentId }, function () {}, function () {});
+	}
+
+	function buildQuickReplies() {
+		if (!quickEl) {
+			return;
+		}
+
+		var list = config.quickReplies || [];
+
+		list.forEach(function (text) {
+			var chip = document.createElement('button');
+			chip.type = 'button';
+			chip.className = 'wplc-quick-btn';
+			chip.textContent = text.length > 46 ? text.slice(0, 44) + '…' : text;
+			chip.title = text;
+
+			chip.addEventListener('click', function () {
+				if (!input) {
+					return;
+				}
+
+				input.value = input.value ? input.value + ' ' + text : text;
+				input.focus();
+				notifyTyping();
+			});
+
+			quickEl.appendChild(chip);
+		});
+
+		quickEl.hidden = list.length === 0;
+	}
+
+	function paintSound() {
+		if (!soundBtn) {
+			return;
+		}
+
+		soundBtn.classList.toggle('is-on', soundOn);
+		soundBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+		soundBtn.title = soundOn ? (i18n.soundOn || 'Mute') : (i18n.soundOff || 'Unmute');
+	}
+
+	if (soundBtn) {
+		soundBtn.addEventListener('click', function () {
+			soundOn = !soundOn;
+
+			try {
+				window.sessionStorage.setItem('wplc_sound', soundOn ? '1' : '0');
+			} catch (e) {}
+
+			paintSound();
+		});
+
+		paintSound();
+	}
+
 	Array.prototype.forEach.call(filters, function (button) {
 		button.addEventListener('click', function () {
 			Array.prototype.forEach.call(filters, function (other) {
@@ -337,11 +509,35 @@
 	}
 
 	if (input) {
+		input.addEventListener('input', function () {
+			if (input.value.trim()) {
+				notifyTyping();
+			}
+		});
+
 		input.addEventListener('keydown', function (event) {
 			if ('Enter' === event.key && !event.shiftKey && !event.isComposing) {
 				event.preventDefault();
 				sendReply();
 			}
+		});
+	}
+
+	if (leadSelect) {
+		leadSelect.addEventListener('change', function () {
+			if (!currentId) {
+				return;
+			}
+
+			leadSelect.disabled = true;
+
+			request('wplc_admin_lead', { id: currentId, status: leadSelect.value }, function () {
+				leadSelect.disabled = false;
+				refreshThreads();
+			}, function (error) {
+				leadSelect.disabled = false;
+				window.alert((error && error.message) || i18n.error || 'Error');
+			});
 		});
 	}
 
@@ -363,7 +559,7 @@
 		});
 	});
 
-	function setAgentStatus(online, agents) {
+	function setAgentStatus(online, agents, hoursOpen) {
 		if (statusEl) {
 			statusEl.classList.toggle('is-online', online);
 			statusEl.classList.toggle('is-offline', !online);
@@ -378,6 +574,11 @@
 			return;
 		}
 
+		if (hoursOpen === false) {
+			statusText.textContent = i18n.presenceHours || i18n.presenceOn || 'Online';
+			return;
+		}
+
 		statusText.textContent = agents > 1
 			? (i18n.presenceAgents || '%s agents online').replace('%s', String(agents))
 			: (i18n.presenceOn || 'Online');
@@ -385,12 +586,13 @@
 
 	function heartbeat() {
 		request('wplc_heartbeat', {}, function (data) {
-			setAgentStatus(true, parseInt(data.agents, 10) || 1);
+			setAgentStatus(true, parseInt(data.agents, 10) || 1, data.hours_open !== false);
 		}, function () {
-			setAgentStatus(false, 0);
+			setAgentStatus(false, 0, true);
 		});
 	}
 
+	buildQuickReplies();
 	heartbeat();
 
 	window.setInterval(function () {
@@ -418,4 +620,13 @@
 			loadThread();
 		}
 	}, 3000);
+
+	// "View chat" on the Leads screen links straight to a conversation.
+	try {
+		var deepThread = parseInt(new URLSearchParams(window.location.search).get('thread'), 10) || 0;
+
+		if (deepThread) {
+			openThread(deepThread);
+		}
+	} catch (e) {}
 })();
