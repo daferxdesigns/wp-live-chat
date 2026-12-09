@@ -45,6 +45,8 @@ class WPLC_DB {
 	public static function default_settings() {
 		return array(
 			'enabled'        => 1,
+			'display_mode'   => 'all',
+			'display_pages'  => array(),
 			'widget_title'   => __( 'Chat with us', 'wp-live-chat' ),
 			'greeting'       => __( 'Hi there! How can we help you today?', 'wp-live-chat' ),
 			'away_message'   => __( 'We are away right now, but leave a message and we will reply as soon as we are back.', 'wp-live-chat' ),
@@ -54,11 +56,21 @@ class WPLC_DB {
 			'launcher_icon'  => 'chat',
 			'position'       => 'right',
 			'collect_email'  => 1,
+			'launcher_icon_color' => '#ffffff',
+			'show_contact_form'   => 1,
+			'require_name'        => 1,
+			'require_last_name'   => 1,
+			'require_email'       => 1,
+			'require_phone'       => 1,
+			'contact_intro'       => __( 'Please share your details so we know how to reach you. Your message goes straight to our team.', 'wp-live-chat' ),
 			'poll_interval'  => 5,
 			'delete_data'    => 0,
 			'hours_enabled'  => 0,
 			'hours'          => self::default_hours(),
 			'offline_reply'  => __( 'Thanks for getting in touch. Our team is offline at the moment, but we have your details and will reply as soon as we open.', 'wp-live-chat' ),
+			'offline_reply_enabled' => 1,
+			'away_reply_enabled'    => 1,
+			'away_reply'            => __( 'Thanks for getting in touch. All of our agents are busy or away right now, but we have your message and will reply here as soon as possible.', 'wp-live-chat' ),
 			'quick_replies'  => '',
 			'admin_sound'    => 1,
 			'rating_enabled' => 1,
@@ -163,6 +175,20 @@ class WPLC_DB {
 		$settings['position']      = 'left' === $settings['position'] ? 'left' : 'right';
 		$settings['hours']         = self::normalize_hours( $settings['hours'] );
 
+		$flags = array(
+			'show_contact_form',
+			'require_name',
+			'require_last_name',
+			'require_email',
+			'require_phone',
+			'offline_reply_enabled',
+			'away_reply_enabled',
+		);
+
+		foreach ( $flags as $flag ) {
+			$settings[ $flag ] = empty( $settings[ $flag ] ) ? 0 : 1;
+		}
+
 		if ( ! in_array( $settings['launcher_icon'], array( 'chat', 'headset', 'question', 'dots' ), true ) ) {
 			$settings['launcher_icon'] = 'chat';
 		}
@@ -177,8 +203,14 @@ class WPLC_DB {
 			$launcher = $accent;
 		}
 
-		$settings['accent_color']   = $accent;
-		$settings['launcher_color'] = $launcher;
+		$icon_color = sanitize_hex_color( $settings['launcher_icon_color'] );
+		if ( ! $icon_color ) {
+			$icon_color = '#ffffff';
+		}
+
+		$settings['accent_color']        = $accent;
+		$settings['launcher_color']      = $launcher;
+		$settings['launcher_icon_color'] = $icon_color;
 
 		return $settings;
 	}
@@ -299,9 +331,16 @@ class WPLC_DB {
 			self::add_message( $conversation_id, 'agent', 0, $settings['greeting'] );
 		}
 
+		$open = WPLC_Hours::is_open();
+
 		// Outside business hours the visitor still gets an answer straight away.
-		if ( $conversation_id && ! WPLC_Hours::is_open() && '' !== trim( (string) $settings['offline_reply'] ) ) {
+		if ( $conversation_id && ! $open && ! empty( $settings['offline_reply_enabled'] ) && '' !== trim( (string) $settings['offline_reply'] ) ) {
 			self::add_message( $conversation_id, 'agent', 0, (string) $settings['offline_reply'] );
+		}
+
+		// During business hours, tell visitors when nobody is at the dashboard.
+		if ( $conversation_id && $open && ! empty( $settings['away_reply_enabled'] ) && ! WPLC_Presence::is_online() && '' !== trim( (string) $settings['away_reply'] ) ) {
+			self::add_message( $conversation_id, 'agent', 0, (string) $settings['away_reply'] );
 		}
 
 		return $conversation_id;

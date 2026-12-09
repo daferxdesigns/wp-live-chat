@@ -41,6 +41,17 @@ class WPLC_Frontend {
 			return false;
 		}
 
+		$mode  = isset( $settings['display_mode'] ) ? (string) $settings['display_mode'] : 'all';
+		$pages = isset( $settings['display_pages'] ) && is_array( $settings['display_pages'] ) ? array_map( 'absint', $settings['display_pages'] ) : array();
+
+		if ( 'only' === $mode ) {
+			if ( empty( $pages ) || ! in_array( (int) get_queried_object_id(), $pages, true ) ) {
+				return false;
+			}
+		} elseif ( 'except' === $mode && in_array( (int) get_queried_object_id(), $pages, true ) ) {
+			return false;
+		}
+
 		/**
 		 * Filter whether the chat widget is printed for the current request.
 		 *
@@ -97,6 +108,11 @@ class WPLC_Frontend {
 			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher{background:' . $launcher . ';}' );
 		}
 
+		$icon_color = sanitize_hex_color( $settings['launcher_icon_color'] );
+		if ( $icon_color ) {
+			wp_add_inline_style( 'wplc-widget', '.wplc{--wplc-launcher-ink:' . $icon_color . ';}' );
+		}
+
 		$availability = self::availability( $settings );
 
 		wp_localize_script(
@@ -108,16 +124,25 @@ class WPLC_Frontend {
 				'pollEvery'    => (int) apply_filters( 'wplc_poll_interval', $settings['poll_interval'] ) * 1000,
 				'state'        => $availability['state'],
 				'ratingEnabled' => ! empty( $settings['rating_enabled'] ),
+				'contactForm'  => ! empty( $settings['show_contact_form'] ),
+				'require'      => array(
+					'name'  => ! empty( $settings['require_name'] ),
+					'last'  => ! empty( $settings['require_last_name'] ),
+					'email' => ! empty( $settings['require_email'] ),
+					'phone' => ! empty( $settings['require_phone'] ),
+				),
 				'i18n'         => array(
 					'send'          => __( 'Send', 'wp-live-chat' ),
 					'placeholder'   => __( 'Type your message…', 'wp-live-chat' ),
 					'name'          => __( 'First name', 'wp-live-chat' ),
 					'lastName'      => __( 'Last name', 'wp-live-chat' ),
 					'email'         => __( 'Your email', 'wp-live-chat' ),
-					'nameRequired'  => __( 'Enter your first name.', 'wp-live-chat' ),
-					'lastRequired'  => __( 'Enter your last name.', 'wp-live-chat' ),
-					'emailRequired' => __( 'Enter your email address.', 'wp-live-chat' ),
-					'phoneRequired' => __( 'Enter your contact number.', 'wp-live-chat' ),
+					'nameRequired'      => __( 'Enter your first name.', 'wp-live-chat' ),
+					'lastRequired'      => __( 'Enter your last name.', 'wp-live-chat' ),
+					'emailRequired'     => __( 'Enter your email address.', 'wp-live-chat' ),
+					'emailInvalid'      => __( 'Enter a valid email address.', 'wp-live-chat' ),
+					'phoneRequired'     => __( 'Enter your contact number.', 'wp-live-chat' ),
+					'phoneInvalid'      => __( 'Enter a valid contact number.', 'wp-live-chat' ),
 					'closed'        => __( 'This conversation is closed. Reload the page to start a new one.', 'wp-live-chat' ),
 					'error'         => __( 'Message could not be sent. Please try again.', 'wp-live-chat' ),
 					'online'        => __( 'Online now', 'wp-live-chat' ),
@@ -169,16 +194,21 @@ class WPLC_Frontend {
 			return;
 		}
 
-		$settings     = WPLC_DB::get_settings();
-		$availability = self::availability( $settings );
-		$online       = 'online' === $availability['state'];
+		$settings      = WPLC_DB::get_settings();
+		$availability  = self::availability( $settings );
+		$online        = 'online' === $availability['state'];
+		$show_contact  = ! empty( $settings['show_contact_form'] );
+		$require_name  = ! empty( $settings['require_name'] );
+		$require_last  = ! empty( $settings['require_last_name'] );
+		$require_email = ! empty( $settings['require_email'] );
+		$require_phone = ! empty( $settings['require_phone'] );
 		$notice       = trim( (string) $availability['notice'] );
 		$classes      = 'wplc wplc--' . ( 'left' === $settings['position'] ? 'left' : 'right' );
 		$status_text  = $online
 			? __( 'Online now', 'wp-live-chat' )
 			: ( 'closed' === $availability['state'] ? __( 'Closed', 'wp-live-chat' ) : __( 'Away', 'wp-live-chat' ) );
 		?>
-		<div class="<?php echo esc_attr( $classes ); ?>" id="wplc-root" data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'wplc_public' ) ); ?>" data-poll="<?php echo (int) apply_filters( 'wplc_poll_interval', $settings['poll_interval'] ) * 1000; ?>" data-email="<?php echo ! empty( $settings['collect_email'] ) ? '1' : '0'; ?>" data-state="<?php echo esc_attr( $availability['state'] ); ?>" data-rating="<?php echo ! empty( $settings['rating_enabled'] ) ? '1' : '0'; ?>">
+		<div class="<?php echo esc_attr( $classes ); ?>" id="wplc-root" data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'wplc_public' ) ); ?>" data-poll="<?php echo (int) apply_filters( 'wplc_poll_interval', $settings['poll_interval'] ) * 1000; ?>" data-email="<?php echo ! empty( $settings['collect_email'] ) ? '1' : '0'; ?>" data-state="<?php echo esc_attr( $availability['state'] ); ?>" data-rating="<?php echo ! empty( $settings['rating_enabled'] ) ? '1' : '0'; ?>" data-contact="<?php echo $show_contact ? '1' : '0'; ?>" data-require-name="<?php echo $require_name ? '1' : '0'; ?>" data-require-last="<?php echo $require_last ? '1' : '0'; ?>" data-require-email="<?php echo $require_email ? '1' : '0'; ?>" data-require-phone="<?php echo $require_phone ? '1' : '0'; ?>">
 			<div class="wplc-panel" id="wplc-panel" role="dialog" aria-modal="false" aria-labelledby="wplc-title">
 				<div class="wplc-header">
 					<span class="wplc-avatar" aria-hidden="true"><?php echo esc_html( mb_substr( $settings['widget_title'], 0, 1 ) ); ?></span>
@@ -196,22 +226,24 @@ class WPLC_Frontend {
 
 				<p class="wplc-away" id="wplc-notice"<?php echo ( $online || '' === $notice ) ? ' hidden' : ''; ?>><?php echo esc_html( $notice ); ?></p>
 
+				<?php if ( $show_contact ) : ?>
 				<form class="wplc-contact" id="wplc-contact" novalidate>
 					<p class="wplc-contact-title"><?php esc_html_e( 'Before we start', 'wp-live-chat' ); ?></p>
-					<p class="wplc-contact-hint"><?php esc_html_e( 'Please share your name, email address and contact number so we can reply.', 'wp-live-chat' ); ?></p>
+					<p class="wplc-contact-hint"><?php echo esc_html( (string) $settings['contact_intro'] ); ?></p>
 					<div class="wplc-fields">
 						<label class="screen-reader-text" for="wplc-contact-name"><?php esc_html_e( 'First name', 'wp-live-chat' ); ?></label>
-						<input type="text" id="wplc-contact-name" class="wplc-input-text" maxlength="100" placeholder="<?php esc_attr_e( 'First name', 'wp-live-chat' ); ?>" autocomplete="given-name" required>
+						<input type="text" id="wplc-contact-name" class="wplc-input-text" maxlength="100" placeholder="<?php esc_attr_e( 'First name', 'wp-live-chat' ); ?>" autocomplete="given-name"<?php echo $require_name ? ' required' : ''; ?>>
 						<label class="screen-reader-text" for="wplc-contact-last"><?php esc_html_e( 'Last name', 'wp-live-chat' ); ?></label>
-						<input type="text" id="wplc-contact-last" class="wplc-input-text" maxlength="100" placeholder="<?php esc_attr_e( 'Last name', 'wp-live-chat' ); ?>" autocomplete="family-name" required>
+						<input type="text" id="wplc-contact-last" class="wplc-input-text" maxlength="100" placeholder="<?php esc_attr_e( 'Last name', 'wp-live-chat' ); ?>" autocomplete="family-name"<?php echo $require_last ? ' required' : ''; ?>>
 					</div>
 					<label class="screen-reader-text" for="wplc-contact-email"><?php esc_html_e( 'Your email', 'wp-live-chat' ); ?></label>
-					<input type="email" id="wplc-contact-email" class="wplc-input-text" maxlength="190" placeholder="<?php esc_attr_e( 'Your email', 'wp-live-chat' ); ?>" autocomplete="email" required>
+					<input type="email" id="wplc-contact-email" class="wplc-input-text" maxlength="190" placeholder="<?php esc_attr_e( 'Your email', 'wp-live-chat' ); ?>" autocomplete="email"<?php echo $require_email ? ' required' : ''; ?>>
 					<label class="screen-reader-text" for="wplc-contact-phone"><?php esc_html_e( 'Contact number', 'wp-live-chat' ); ?></label>
-					<input type="tel" id="wplc-contact-phone" class="wplc-input-text" maxlength="40" placeholder="<?php esc_attr_e( 'Contact number', 'wp-live-chat' ); ?>" autocomplete="tel" required>
+					<input type="tel" id="wplc-contact-phone" class="wplc-input-text" maxlength="40" placeholder="<?php esc_attr_e( 'Contact number', 'wp-live-chat' ); ?>" autocomplete="tel"<?php echo $require_phone ? ' required' : ''; ?>>
 					<p class="wplc-error" id="wplc-contact-error" hidden></p>
 					<button type="submit" class="wplc-start" id="wplc-start"><?php esc_html_e( 'Start chat', 'wp-live-chat' ); ?></button>
 				</form>
+				<?php endif; ?>
 
 				<div class="wplc-messages" id="wplc-messages" role="log" aria-live="polite" hidden></div>
 

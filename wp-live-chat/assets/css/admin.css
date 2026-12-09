@@ -522,7 +522,65 @@
 	box-shadow: 0 0 0 1px #00a32a;
 }
 
-/* Settings: chat button icons and the hours table. */
+/* Settings: section headings, field groups, chat button icons, agents. */
+
+.form-table .wplc-section th {
+	padding-top: 24px;
+}
+
+.wplc-section h2 {
+	margin: 0;
+	padding: 0;
+	font-size: 18px;
+}
+
+.wplc-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin: 0 16px 6px 0;
+}
+
+.wplc-agents {
+	max-width: 980px;
+	margin: 16px 0 24px;
+}
+
+.wplc-agents h2 {
+	margin-top: 0;
+}
+
+.wplc-agent-table {
+	margin: 12px 0 20px;
+}
+
+.wplc-agent-table td,
+.wplc-agent-table th {
+	vertical-align: middle;
+}
+
+.wplc-agent-rename {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.wplc-agent-rename input[type="text"] {
+	min-width: 180px;
+}
+
+.wplc-agent-add {
+	margin: 0 0 20px;
+}
+
+.wplc-agent-add p {
+	margin: 0 0 8px;
+}
+
+.button.wplc-danger {
+	border-color: #b32d2e;
+	color: #b32d2e;
+}
 
 .wplc-field-row {
 	display: flex;

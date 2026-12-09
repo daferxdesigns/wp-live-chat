@@ -21,6 +21,7 @@ $wpdb->query( 'DROP TABLE IF EXISTS ' . $wpdb->prefix . 'wplc_conversations' );
 delete_option( 'wplc_settings' );
 delete_option( 'wplc_db_version' );
 delete_option( 'wplc_license' );
+delete_option( 'wplc_agents' );
 delete_transient( 'wplc_agents_online' );
 
 $wplc_role = get_role( 'administrator' );

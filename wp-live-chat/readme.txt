@@ -4,7 +4,7 @@ Tags: live chat, chat, support, customer service, messaging
 Requires at least: 5.8
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 License: Proprietary
 
 A self-hosted live chat widget with an agent dashboard. No third-party service, no account, no monthly fee.
@@ -22,9 +22,10 @@ Everything stays on your own server:
 Features:
 
 * **Leads screen**: every chat is stored as a lead with first name, last name, email, phone, the page it started from and a message count, with stage tracking (New, Contacted, Qualified, Won, Lost) and a one-click CSV export.
-* **Business hours and offline auto-reply**: set opening hours per weekday; outside them the widget shows a closed notice with the next opening time and sends an automatic reply to anyone who starts a chat.
-* **Chat button styling**: separate colour for the launcher plus four icon choices (chat bubble, headset, question mark, bubble with dots).
-* Required first name, last name, email address and contact number before a conversation can start, so every chat is a usable lead.
+* **Business hours and auto-replies**: set opening hours per weekday; outside them the widget shows a closed notice with the next opening time and sends an automatic reply to anyone who starts a chat. A second auto-reply can greet visitors during business hours whenever no agent has the dashboard open.
+* **Chat button styling**: separate colour for the launcher and for the icon itself, plus four icon choices (chat bubble, headset, question mark, bubble with dots).
+* **Pre-chat form control**: switch the form off for a one-click guest chat, or choose exactly which fields (first name, last name, email, contact number) are required before a conversation can start.
+* **Agents**: add any existing WordPress user or create a new agent account, rename the name shown on replies, and remove access again.
 * Typing indicators both ways, so visitors and agents can see each other composing.
 * Quick replies: canned answers that agents insert with one click.
 * New-message alerts: a short sound plus the unread count in the browser tab title.
@@ -56,7 +57,19 @@ Every 5 seconds by default. Change it under **Live Chat → Settings → Refresh
 
 = Where do the leads come from? =
 
-Every conversation is a lead. The visitor must enter a first name, a last name, an email address and a contact number before the chat starts, and those details are stored with the page the chat began on. **Live Chat → Leads** lists them with a stage, a message count and a link to the conversation, and **Export CSV** downloads the current filter selection.
+Every conversation is a lead. The visitor fills in the pre-chat form (you choose which of first name, last name, email and contact number are required) and those details are stored with the page the chat began on. **Live Chat → Leads** lists them with a stage, a message count and a link to the conversation, and **Export CSV** downloads the current filter selection.
+
+= Can I choose what a visitor must enter before chatting? =
+
+Yes. **Live Chat → Settings → Before the chat starts** has a checkbox per field: first name, last name, email address and contact number. Tick only the ones you need. Switch the pre-chat form off entirely to let visitors start as “Guest” with no details at all. The server enforces the same rules as the form, so a modified browser request cannot skip a required field.
+
+= Can I add other people to answer chats? =
+
+Yes. **Live Chat → Settings → Agents and users** lists everyone who can open the Conversations screen. Add an existing WordPress user by email or username, or create a new account with a username, email and password. Each row has a name field — edit it and press **Save name** to change what the dashboard and replies show. **Remove** takes chat access away again; your own account cannot be removed there, and administrators show “Administrator access” instead because they keep chat access through their role.
+
+= How do the auto-replies work? =
+
+There are two, both optional. The **outside business hours** reply is sent right after the greeting when someone starts a chat while the schedule is closed. The **when no agent is online** reply is sent during business hours whenever no one has the Conversations screen open. Both are off with their checkboxes and send nothing when the message box is empty.
 
 = How do business hours work? =
 
@@ -64,7 +77,7 @@ Open **Live Chat → Settings → Business hours**, enable the schedule and set 
 
 = Can I change the chat button colour and icon? =
 
-Yes. **Live Chat → Settings → Chat button** sets the launcher colour separately from the accent colour, and offers four icons: chat bubble, headset, question mark and a bubble with dots.
+Yes. **Live Chat → Settings → Chat button** sets the button colour and the icon colour separately from the accent colour, and offers four icons: chat bubble, headset, question mark and a bubble with dots.
 
 = Who can see conversations? =
 
@@ -106,12 +119,24 @@ Use the `wplc_should_display` filter:
 
 `add_filter( 'wplc_should_display', function ( $show ) { return is_page( 'checkout' ) ? false : $show; } );`
 
+= Can I hide the chatbox or show it only on certain pages? =
+
+Yes. **Live Chat → Settings → Where to show** lets you show the chat on all pages, only on the pages you tick, or on every page except the ones you tick. To hide the chatbox everywhere, uncheck **Show the chat widget on the site** at the top of the settings.
+
 == Screenshots ==
 
 1. The chat widget on the front end.
 2. The agent dashboard.
 
 == Changelog ==
+
+= 1.5.0 =
+* New: **Before the chat starts** settings — switch the pre-chat form off for one-click guest chats, or choose which of first name, last name, email and contact number are required. The start endpoint enforces the same rules.
+* New: separate **icon colour** for the chat launcher, alongside the existing button colour.
+* New: **when no agent is online** auto-reply for business hours, separate from the out-of-hours auto-reply; both now have their own on/off switch.
+* New: **Agents and users** panel to add an existing WordPress user, create a new agent account, rename an agent and remove access.
+* New: editable pre-chat form introduction text.
+* Settings screen regrouped into General, Appearance, Before the chat starts, Business hours and auto-replies, Agent tools, and Alerts and ratings.
 
 = 1.4.0 =
 * New: the name is required, and it is now a first name **and** a last name. Conversations cannot start without them.
@@ -158,6 +183,9 @@ Use the `wplc_should_display` filter:
 * Initial release: widget, dashboard, settings, uninstall handling.
 
 == Upgrade Notice ==
+
+= 1.5.0 =
+Adds per-field pre-chat requirements (or no form at all), a launcher icon colour, a during-hours away auto-reply, and agent management. No database changes.
 
 = 1.4.0 =
 Adds the Leads screen with CSV export, required first and last name, business hours with an offline auto-reply, chat button styling, typing indicators, quick replies and ratings. The database upgrades automatically.

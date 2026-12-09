@@ -43,6 +43,20 @@
 			if (config.ratingEnabled === undefined) {
 				config.ratingEnabled = '1' === root.getAttribute('data-rating');
 			}
+
+			if (config.contactForm === undefined) {
+				// Missing attribute means the pre-chat form is on (older markup).
+				config.contactForm = '0' !== root.getAttribute('data-contact');
+			}
+
+			if (!config.require) {
+				config.require = {
+					name: '1' === root.getAttribute('data-require-name'),
+					last: '1' === root.getAttribute('data-require-last'),
+					email: '1' === root.getAttribute('data-require-email'),
+					phone: '1' === root.getAttribute('data-require-phone')
+				};
+			}
 		}
 
 		if (!config.ajaxUrl) {
@@ -92,6 +106,7 @@
 		var typingSent = 0;
 		var interval = Math.max(2000, parseInt(config.pollEvery, 10) || 5000);
 		var ratingOn = config.ratingEnabled !== false;
+		var required = config.require || {};
 
 		function store(key, value) {
 			try {
@@ -107,8 +122,14 @@
 				}
 			} catch (e) {}
 
-			var match = document.cookie.match(/(?:^|;\s*)wplc_token=([a-f0-9]{32})/);
-			return match ? match[1] : '';
+			try {
+				var match = document.cookie.match(/(?:^|;\s*)wplc_token=([a-f0-9]{32})/);
+				if (match) {
+					return match[1];
+				}
+			} catch (e) {}
+
+			return '';
 		}
 
 		function saveToken(value) {
@@ -118,7 +139,9 @@
 				window.localStorage.setItem(tokenKey, value);
 			} catch (e) {}
 
-			document.cookie = tokenKey + '=' + value + ';path=/;max-age=' + (60 * 60 * 24 * 180) + ';SameSite=Lax';
+			try {
+				document.cookie = tokenKey + '=' + value + ';path=/;max-age=' + (60 * 60 * 24 * 180) + ';SameSite=Lax';
+			} catch (e) {}
 		}
 
 		function request(action, data, done, fail) {
@@ -216,7 +239,9 @@
 				window.localStorage.removeItem(tokenKey);
 			} catch (e) {}
 
-			document.cookie = tokenKey + '=;path=/;max-age=0';
+			try {
+				document.cookie = tokenKey + '=;path=/;max-age=0';
+			} catch (e) {}
 		}
 
 		function showContact(show) {
@@ -235,6 +260,8 @@
 
 		function showContactError(message) {
 			if (!contactError) {
+				// No pre-chat form: surface the problem above the composer instead.
+				showError(message);
 				return;
 			}
 
@@ -252,38 +279,58 @@
 			var email = contactEmail ? contactEmail.value.trim() : '';
 			var phone = contactPhone ? contactPhone.value.trim() : '';
 			var digits = phone.replace(/[^0-9]/g, '');
+			var emailValid = email.indexOf('@') > 0 && email.indexOf('.') > 0 && email.length >= 5;
+			var phoneValid = digits.length >= 7 && digits.length <= 15;
 
-			// Name is a required part of the lead: first and last.
-			if (!first) {
-				showContactError(i18n.nameRequired || 'Enter your first name.');
-				if (contactName) {
-					contactName.focus();
+			if (config.contactForm) {
+				// Required fields are chosen in Live Chat → Settings → Pre-chat form.
+				if (required.name && !first) {
+					showContactError(i18n.nameRequired || 'Enter your first name.');
+					if (contactName) {
+						contactName.focus();
+					}
+					return;
 				}
-				return;
-			}
 
-			if (!last) {
-				showContactError(i18n.lastRequired || 'Enter your last name.');
-				if (contactLast) {
-					contactLast.focus();
+				if (required.last && !last) {
+					showContactError(i18n.lastRequired || 'Enter your last name.');
+					if (contactLast) {
+						contactLast.focus();
+					}
+					return;
 				}
-				return;
-			}
 
-			if (email.indexOf('@') < 1 || email.indexOf('.') < 0 || email.length < 5) {
-				showContactError(i18n.emailRequired || 'Enter your email address.');
-				if (contactEmail) {
-					contactEmail.focus();
+				if (email && !emailValid) {
+					showContactError(i18n.emailInvalid || 'Enter a valid email address.');
+					if (contactEmail) {
+						contactEmail.focus();
+					}
+					return;
 				}
-				return;
-			}
 
-			if (digits.length < 7 || digits.length > 15) {
-				showContactError(i18n.phoneRequired || 'Enter your contact number.');
-				if (contactPhone) {
-					contactPhone.focus();
+				if (required.email && !emailValid) {
+					showContactError(i18n.emailRequired || 'Enter your email address.');
+					if (contactEmail) {
+						contactEmail.focus();
+					}
+					return;
 				}
-				return;
+
+				if (phone && !phoneValid) {
+					showContactError(i18n.phoneInvalid || 'Enter a valid contact number.');
+					if (contactPhone) {
+						contactPhone.focus();
+					}
+					return;
+				}
+
+				if (required.phone && !phoneValid) {
+					showContactError(i18n.phoneRequired || 'Enter your contact number.');
+					if (contactPhone) {
+						contactPhone.focus();
+					}
+					return;
+				}
 			}
 
 			busy = true;
@@ -523,7 +570,11 @@
 		function poll() {
 			// A conversation only exists once the visitor shared their details.
 			if (!token) {
-				showContact(true);
+				if (config.contactForm) {
+					showContact(true);
+				} else if (!busy) {
+					startChat();
+				}
 				return;
 			}
 
@@ -670,8 +721,13 @@
 			showContact(false);
 			form.hidden = false;
 			poll();
-		} else {
+		} else if (config.contactForm) {
 			showContact(true);
+		} else {
+			// No pre-chat form: start the conversation as a guest straight away.
+			showContact(false);
+			form.hidden = false;
+			startChat();
 		}
 
 		schedule();

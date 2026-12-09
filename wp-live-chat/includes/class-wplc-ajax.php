@@ -239,25 +239,77 @@ class WPLC_Ajax {
 		$first = mb_substr( $first, 0, 100 );
 		$last  = mb_substr( $last, 0, 100 );
 
-		// Lead quality: a conversation always carries a first and a last name.
-		if ( '' === $first ) {
-			wp_send_json_error(
-				array(
-					'code'    => 'name',
-					'message' => __( 'Please enter your first name.', 'wp-live-chat' ),
-				),
-				400
-			);
-		}
+		$settings = WPLC_DB::get_settings();
+		$contact  = ! empty( $settings['show_contact_form'] );
+		$digits   = preg_replace( '/\D/', '', $phone );
 
-		if ( '' === $last ) {
-			wp_send_json_error(
-				array(
-					'code'    => 'last_name',
-					'message' => __( 'Please enter your last name.', 'wp-live-chat' ),
-				),
-				400
-			);
+		if ( $contact ) {
+			// The pre-chat form enforces only the fields the admin marked required.
+			if ( ! empty( $settings['require_name'] ) && '' === $first ) {
+				wp_send_json_error(
+					array(
+						'code'    => 'name',
+						'message' => __( 'Please enter your first name.', 'wp-live-chat' ),
+					),
+					400
+				);
+			}
+
+			if ( ! empty( $settings['require_last_name'] ) && '' === $last ) {
+				wp_send_json_error(
+					array(
+						'code'    => 'last_name',
+						'message' => __( 'Please enter your last name.', 'wp-live-chat' ),
+					),
+					400
+				);
+			}
+
+			if ( '' !== $email && ! is_email( $email ) ) {
+				wp_send_json_error(
+					array(
+						'code'    => 'email',
+						'message' => __( 'Please enter a valid email address.', 'wp-live-chat' ),
+					),
+					400
+				);
+			}
+
+			if ( ! empty( $settings['require_email'] ) && ! is_email( $email ) ) {
+				wp_send_json_error(
+					array(
+						'code'    => 'email',
+						'message' => __( 'Please enter your email address.', 'wp-live-chat' ),
+					),
+					400
+				);
+			}
+
+			if ( '' !== $digits && ( strlen( $digits ) < 7 || strlen( $digits ) > 15 ) ) {
+				wp_send_json_error(
+					array(
+						'code'    => 'phone',
+						'message' => __( 'Please enter a valid contact number.', 'wp-live-chat' ),
+					),
+					400
+				);
+			}
+
+			if ( ! empty( $settings['require_phone'] ) && ( strlen( $digits ) < 7 || strlen( $digits ) > 15 ) ) {
+				wp_send_json_error(
+					array(
+						'code'    => 'phone',
+						'message' => __( 'Please enter your contact number.', 'wp-live-chat' ),
+					),
+					400
+				);
+			}
+		} else {
+			// With the pre-chat form switched off, chats start as a guest.
+			$first = '';
+			$last  = '';
+			$email = '';
+			$phone = '';
 		}
 
 		// Contact-detail spam guard: five new conversations per address per 10 minutes.
@@ -271,28 +323,6 @@ class WPLC_Ajax {
 					'message' => __( 'Too many chats started from this connection. Please try again in a few minutes.', 'wp-live-chat' ),
 				),
 				429
-			);
-		}
-
-		if ( ! is_email( $email ) ) {
-			wp_send_json_error(
-				array(
-					'code'    => 'email',
-					'message' => __( 'Please enter a valid email address.', 'wp-live-chat' ),
-				),
-				400
-			);
-		}
-
-		$digits = preg_replace( '/\D/', '', $phone );
-
-		if ( strlen( $digits ) < 7 || strlen( $digits ) > 15 ) {
-			wp_send_json_error(
-				array(
-					'code'    => 'phone',
-					'message' => __( 'Please enter a valid contact number.', 'wp-live-chat' ),
-				),
-				400
 			);
 		}
 

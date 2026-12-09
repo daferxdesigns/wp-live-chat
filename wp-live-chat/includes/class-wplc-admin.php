@@ -25,6 +25,10 @@ class WPLC_Admin {
 		add_action( 'admin_notices', array( __CLASS__, 'license_notice' ) );
 		add_action( 'admin_post_wplc_license', array( __CLASS__, 'handle_license' ) );
 		add_action( 'admin_post_wplc_export_leads', array( __CLASS__, 'handle_export' ) );
+		add_action( 'admin_post_wplc_add_agent', array( __CLASS__, 'handle_add_agent' ) );
+		add_action( 'admin_post_wplc_create_agent', array( __CLASS__, 'handle_create_agent' ) );
+		add_action( 'admin_post_wplc_remove_agent', array( __CLASS__, 'handle_remove_agent' ) );
+		add_action( 'admin_post_wplc_rename_agent', array( __CLASS__, 'handle_rename_agent' ) );
 	}
 
 	/**
@@ -115,6 +119,11 @@ class WPLC_Admin {
 	 */
 	public static function enqueue( $hook ) {
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+
+		if ( 'wplc-settings' === $page ) {
+			wp_enqueue_style( 'wplc-admin', WPLC_URL . 'assets/css/admin.css', array(), WPLC_VERSION );
+			return;
+		}
 
 		if ( 'wplc-leads' === $page ) {
 			wp_enqueue_style( 'wplc-admin', WPLC_URL . 'assets/css/admin.css', array(), WPLC_VERSION );
@@ -232,8 +241,14 @@ class WPLC_Admin {
 		$output   = array();
 
 		$output['enabled']       = empty( $input['enabled'] ) ? 0 : 1;
+		$output['display_mode']  = isset( $input['display_mode'] ) && in_array( $input['display_mode'], array( 'all', 'only', 'except' ), true ) ? $input['display_mode'] : 'all';
+		$output['display_pages'] = isset( $input['display_pages'] ) && is_array( $input['display_pages'] ) ? array_values( array_unique( array_map( 'absint', $input['display_pages'] ) ) ) : array();
 		$output['collect_email'] = empty( $input['collect_email'] ) ? 0 : 1;
 		$output['delete_data']   = empty( $input['delete_data'] ) ? 0 : 1;
+
+		foreach ( array( 'show_contact_form', 'require_name', 'require_last_name', 'require_email', 'require_phone', 'offline_reply_enabled', 'away_reply_enabled' ) as $flag ) {
+			$output[ $flag ] = empty( $input[ $flag ] ) ? 0 : 1;
+		}
 
 		$output['widget_title'] = isset( $input['widget_title'] ) ? sanitize_text_field( $input['widget_title'] ) : '';
 		if ( '' === $output['widget_title'] ) {
@@ -254,9 +269,19 @@ class WPLC_Admin {
 
 		$output['closed_message'] = isset( $input['closed_message'] ) ? sanitize_textarea_field( $input['closed_message'] ) : '';
 		$output['offline_reply']  = isset( $input['offline_reply'] ) ? sanitize_textarea_field( $input['offline_reply'] ) : '';
+		$output['away_reply']     = isset( $input['away_reply'] ) ? sanitize_textarea_field( $input['away_reply'] ) : '';
+
+		if ( isset( $input['contact_intro'] ) ) {
+			$output['contact_intro'] = sanitize_textarea_field( $input['contact_intro'] );
+		} else {
+			$output['contact_intro'] = $defaults['contact_intro'];
+		}
 
 		$launcher                 = isset( $input['launcher_color'] ) ? sanitize_hex_color( $input['launcher_color'] ) : '';
 		$output['launcher_color'] = $launcher ? $launcher : $output['accent_color'];
+
+		$icon_color                    = isset( $input['launcher_icon_color'] ) ? sanitize_hex_color( $input['launcher_icon_color'] ) : '';
+		$output['launcher_icon_color'] = $icon_color ? $icon_color : '#ffffff';
 
 		$output['launcher_icon'] = isset( $input['launcher_icon'] ) && in_array( $input['launcher_icon'], array( 'chat', 'headset', 'question', 'dots' ), true )
 			? $input['launcher_icon']
@@ -394,6 +419,10 @@ class WPLC_Admin {
 				<?php settings_fields( 'wplc_settings_group' ); ?>
 
 				<table class="form-table" role="presentation">
+					<tr class="wplc-section">
+						<th colspan="2"><h2><?php esc_html_e( 'General', 'wp-live-chat' ); ?></h2></th>
+					</tr>
+
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Widget', 'wp-live-chat' ); ?></th>
 						<td>
@@ -429,6 +458,41 @@ class WPLC_Admin {
 						</td>
 					</tr>
 
+					<tr class="wplc-section">
+						<th colspan="2"><h2><?php esc_html_e( 'Where to show', 'wp-live-chat' ); ?></h2></th>
+					</tr>
+
+					<tr>
+						<th scope="row"><label for="wplc-display-mode"><?php esc_html_e( 'Show the chat on', 'wp-live-chat' ); ?></label></th>
+						<td>
+							<select id="wplc-display-mode" name="wplc_settings[display_mode]">
+								<option value="all" <?php selected( 'all', $settings['display_mode'] ); ?>><?php esc_html_e( 'All pages', 'wp-live-chat' ); ?></option>
+								<option value="only" <?php selected( 'only', $settings['display_mode'] ); ?>><?php esc_html_e( 'Only these pages', 'wp-live-chat' ); ?></option>
+								<option value="except" <?php selected( 'except', $settings['display_mode'] ); ?>><?php esc_html_e( 'All pages except these', 'wp-live-chat' ); ?></option>
+							</select>
+							<p class="description"><?php esc_html_e( 'Hide the chatbox everywhere by unchecking “Show the chat widget on the site” above, or limit it to specific pages here.', 'wp-live-chat' ); ?></p>
+						</td>
+					</tr>
+
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Pages', 'wp-live-chat' ); ?></th>
+						<td>
+							<fieldset class="wplc-pages">
+								<?php foreach ( get_pages( array( 'post_status' => 'publish' ) ) as $wplc_page ) : ?>
+									<label class="wplc-check">
+										<input type="checkbox" name="wplc_settings[display_pages][]" value="<?php echo (int) $wplc_page->ID; ?>" <?php checked( in_array( (int) $wplc_page->ID, (array) $settings['display_pages'], true ) ); ?>>
+										<?php echo esc_html( $wplc_page->post_title ); ?>
+									</label>
+								<?php endforeach; ?>
+							</fieldset>
+							<p class="description"><?php esc_html_e( 'Used when “Only these pages” or “All pages except these” is chosen.', 'wp-live-chat' ); ?></p>
+						</td>
+					</tr>
+
+					<tr class="wplc-section">
+						<th colspan="2"><h2><?php esc_html_e( 'Appearance', 'wp-live-chat' ); ?></h2></th>
+					</tr>
+
 					<tr>
 						<th scope="row"><label for="wplc-accent"><?php esc_html_e( 'Accent colour', 'wp-live-chat' ); ?></label></th>
 						<td>
@@ -443,6 +507,11 @@ class WPLC_Admin {
 							<p class="wplc-field-row">
 								<label for="wplc-launcher-color"><?php esc_html_e( 'Button colour', 'wp-live-chat' ); ?></label>
 								<input type="color" id="wplc-launcher-color" name="wplc_settings[launcher_color]" value="<?php echo esc_attr( $settings['launcher_color'] ); ?>">
+							</p>
+
+							<p class="wplc-field-row">
+								<label for="wplc-launcher-icon-color"><?php esc_html_e( 'Icon colour', 'wp-live-chat' ); ?></label>
+								<input type="color" id="wplc-launcher-icon-color" name="wplc_settings[launcher_icon_color]" value="<?php echo esc_attr( $settings['launcher_icon_color'] ); ?>">
 							</p>
 
 							<fieldset class="wplc-icons">
@@ -478,10 +547,57 @@ class WPLC_Admin {
 						</td>
 					</tr>
 
+					<tr class="wplc-section">
+						<th colspan="2"><h2><?php esc_html_e( 'Before the chat starts', 'wp-live-chat' ); ?></h2></th>
+					</tr>
+
 					<tr>
-						<th scope="row"><?php esc_html_e( 'Visitor details', 'wp-live-chat' ); ?></th>
+						<th scope="row"><?php esc_html_e( 'Pre-chat form', 'wp-live-chat' ); ?></th>
 						<td>
-							<p class="description"><?php esc_html_e( 'Visitors must enter their email address and contact number before a conversation starts. The name stays optional, and all details are stored with the conversation.', 'wp-live-chat' ); ?></p>
+							<label>
+								<input type="hidden" name="wplc_settings[show_contact_form]" value="0">
+								<input type="checkbox" name="wplc_settings[show_contact_form]" value="1" <?php checked( 1, $settings['show_contact_form'] ); ?>>
+								<?php esc_html_e( 'Ask visitors for their details before the chat starts', 'wp-live-chat' ); ?>
+							</label>
+							<p class="description"><?php esc_html_e( 'Switch this off for a one-click chat: visitors start as “Guest” with no details collected.', 'wp-live-chat' ); ?></p>
+						</td>
+					</tr>
+
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Required fields', 'wp-live-chat' ); ?></th>
+						<td>
+							<fieldset>
+								<legend class="screen-reader-text"><?php esc_html_e( 'Fields a visitor must fill in before chatting', 'wp-live-chat' ); ?></legend>
+								<label class="wplc-check">
+									<input type="hidden" name="wplc_settings[require_name]" value="0">
+									<input type="checkbox" name="wplc_settings[require_name]" value="1" <?php checked( 1, $settings['require_name'] ); ?>>
+									<?php esc_html_e( 'First name', 'wp-live-chat' ); ?>
+								</label>
+								<label class="wplc-check">
+									<input type="hidden" name="wplc_settings[require_last_name]" value="0">
+									<input type="checkbox" name="wplc_settings[require_last_name]" value="1" <?php checked( 1, $settings['require_last_name'] ); ?>>
+									<?php esc_html_e( 'Last name', 'wp-live-chat' ); ?>
+								</label>
+								<label class="wplc-check">
+									<input type="hidden" name="wplc_settings[require_email]" value="0">
+									<input type="checkbox" name="wplc_settings[require_email]" value="1" <?php checked( 1, $settings['require_email'] ); ?>>
+									<?php esc_html_e( 'Email address', 'wp-live-chat' ); ?>
+								</label>
+								<label class="wplc-check">
+									<input type="hidden" name="wplc_settings[require_phone]" value="0">
+									<input type="checkbox" name="wplc_settings[require_phone]" value="1" <?php checked( 1, $settings['require_phone'] ); ?>>
+									<?php esc_html_e( 'Contact number', 'wp-live-chat' ); ?>
+								</label>
+							</fieldset>
+							<p class="description"><?php esc_html_e( 'Checked fields must be filled in before a conversation starts. Unticked fields still appear on the form, but visitors can leave them empty.', 'wp-live-chat' ); ?></p>
+						</td>
+					</tr>
+
+					<tr>
+						<th scope="row"><label for="wplc-contact-intro"><?php esc_html_e( 'Form introduction', 'wp-live-chat' ); ?></label></th>
+						<td>
+							<textarea id="wplc-contact-intro" class="large-text" rows="2" name="wplc_settings[contact_intro]"><?php echo esc_textarea( $settings['contact_intro'] ); ?></textarea>
+							<p class="description"><?php esc_html_e( 'Shown above the fields on the pre-chat form.', 'wp-live-chat' ); ?></p>
 						</td>
 					</tr>
 
@@ -492,6 +608,10 @@ class WPLC_Admin {
 							<?php esc_html_e( 'seconds', 'wp-live-chat' ); ?>
 							<p class="description"><?php esc_html_e( 'How often open chats check for new messages. Lower values feel faster but add server load.', 'wp-live-chat' ); ?></p>
 						</td>
+					</tr>
+
+					<tr class="wplc-section">
+						<th colspan="2"><h2><?php esc_html_e( 'Business hours and auto-replies', 'wp-live-chat' ); ?></h2></th>
 					</tr>
 
 					<tr>
@@ -546,11 +666,39 @@ class WPLC_Admin {
 					</tr>
 
 					<tr>
-						<th scope="row"><label for="wplc-offline-reply"><?php esc_html_e( 'Offline auto-reply', 'wp-live-chat' ); ?></label></th>
+						<th scope="row"><?php esc_html_e( 'Outside business hours', 'wp-live-chat' ); ?></th>
 						<td>
-							<textarea id="wplc-offline-reply" class="large-text" rows="3" name="wplc_settings[offline_reply]"><?php echo esc_textarea( $settings['offline_reply'] ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'Sent automatically as the second message when someone starts a chat outside business hours. Leave empty to send nothing.', 'wp-live-chat' ); ?></p>
+							<label>
+								<input type="hidden" name="wplc_settings[offline_reply_enabled]" value="0">
+								<input type="checkbox" name="wplc_settings[offline_reply_enabled]" value="1" <?php checked( 1, $settings['offline_reply_enabled'] ); ?>>
+								<?php esc_html_e( 'Send an automatic reply outside business hours', 'wp-live-chat' ); ?>
+							</label>
+							<p>
+								<label class="screen-reader-text" for="wplc-offline-reply"><?php esc_html_e( 'Out-of-hours auto-reply', 'wp-live-chat' ); ?></label>
+								<textarea id="wplc-offline-reply" class="large-text" rows="3" name="wplc_settings[offline_reply]"><?php echo esc_textarea( $settings['offline_reply'] ); ?></textarea>
+							</p>
+							<p class="description"><?php esc_html_e( 'Sent automatically right after the greeting when someone starts a chat outside the opening hours above.', 'wp-live-chat' ); ?></p>
 						</td>
+					</tr>
+
+					<tr>
+						<th scope="row"><?php esc_html_e( 'When no agent is online', 'wp-live-chat' ); ?></th>
+						<td>
+							<label>
+								<input type="hidden" name="wplc_settings[away_reply_enabled]" value="0">
+								<input type="checkbox" name="wplc_settings[away_reply_enabled]" value="1" <?php checked( 1, $settings['away_reply_enabled'] ); ?>>
+								<?php esc_html_e( 'Send an automatic reply while every agent is away', 'wp-live-chat' ); ?>
+							</label>
+							<p>
+								<label class="screen-reader-text" for="wplc-away-reply"><?php esc_html_e( 'Away auto-reply', 'wp-live-chat' ); ?></label>
+								<textarea id="wplc-away-reply" class="large-text" rows="3" name="wplc_settings[away_reply]"><?php echo esc_textarea( $settings['away_reply'] ); ?></textarea>
+							</p>
+							<p class="description"><?php esc_html_e( 'Sent during business hours when no one has the Conversations screen open. Leave empty to send nothing.', 'wp-live-chat' ); ?></p>
+						</td>
+					</tr>
+
+					<tr class="wplc-section">
+						<th colspan="2"><h2><?php esc_html_e( 'Agent tools', 'wp-live-chat' ); ?></h2></th>
 					</tr>
 
 					<tr>
@@ -559,6 +707,10 @@ class WPLC_Admin {
 							<textarea id="wplc-quick-replies" class="large-text" rows="4" name="wplc_settings[quick_replies]"><?php echo esc_textarea( $settings['quick_replies'] ); ?></textarea>
 							<p class="description"><?php esc_html_e( 'One canned reply per line (up to 30). Agents click one above the reply box to insert it.', 'wp-live-chat' ); ?></p>
 						</td>
+					</tr>
+
+					<tr class="wplc-section">
+						<th colspan="2"><h2><?php esc_html_e( 'Alerts and ratings', 'wp-live-chat' ); ?></h2></th>
 					</tr>
 
 					<tr>
@@ -599,8 +751,320 @@ class WPLC_Admin {
 
 				<?php submit_button(); ?>
 			</form>
+
+			<?php self::render_agents_section(); ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * WordPress users who may answer chats.
+	 *
+	 * Agents are listed in the wplc_agents option; every administrator is
+	 * included as well because the capability is granted to that role.
+	 *
+	 * @return WP_User[]
+	 */
+	private static function agent_users() {
+		$ids = get_option( 'wplc_agents', array() );
+		$ids = is_array( $ids ) ? array_map( 'absint', $ids ) : array();
+		$ids[] = get_current_user_id();
+
+		$users = array();
+
+		foreach ( array_unique( array_filter( $ids ) ) as $id ) {
+			$user = get_userdata( $id );
+
+			if ( $user && user_can( $user, 'wplc_manage_chats' ) ) {
+				$users[ $user->ID ] = $user;
+			}
+		}
+
+		foreach ( get_users( array( 'role' => 'administrator' ) ) as $user ) {
+			$users[ $user->ID ] = $user;
+		}
+
+		ksort( $users );
+
+		return array_values( $users );
+	}
+
+	/**
+	 * Agent list plus the add, rename and remove controls.
+	 *
+	 * @return void
+	 */
+	private static function render_agents_section() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$notice = isset( $_GET['wplc_agent_notice'] ) ? sanitize_key( wp_unslash( $_GET['wplc_agent_notice'] ) ) : '';
+		$agents = self::agent_users();
+		$notes  = array(
+			'added'   => array( 'success', __( 'Agent added. They can now open Live Chat → Conversations.', 'wp-live-chat' ) ),
+			'created' => array( 'success', __( 'Account created and added as an agent.', 'wp-live-chat' ) ),
+			'removed' => array( 'success', __( 'Agent removed.', 'wp-live-chat' ) ),
+			'renamed' => array( 'success', __( 'Name updated.', 'wp-live-chat' ) ),
+			'missing' => array( 'error', __( 'No WordPress user matches that email address or username.', 'wp-live-chat' ) ),
+			'exists'  => array( 'error', __( 'That username or email address is already in use.', 'wp-live-chat' ) ),
+			'invalid' => array( 'error', __( 'Enter a valid username and email address.', 'wp-live-chat' ) ),
+			'weak'    => array( 'error', __( 'Choose a password with at least 8 characters.', 'wp-live-chat' ) ),
+			'self'    => array( 'error', __( 'You cannot remove your own agent access.', 'wp-live-chat' ) ),
+			'admin'   => array( 'error', __( 'Administrators keep chat access through their role, so it cannot be removed here.', 'wp-live-chat' ) ),
+		);
+		?>
+		<div class="card wplc-agents" id="wplc-agents">
+			<h2><?php esc_html_e( 'Agents and users', 'wp-live-chat' ); ?></h2>
+			<p class="description"><?php esc_html_e( 'Agents can open the Conversations screen and reply to visitors. Add an existing WordPress user, create a new account, change the name shown in the dashboard and on replies, or remove access.', 'wp-live-chat' ); ?></p>
+
+			<?php if ( isset( $notes[ $notice ] ) ) : ?>
+				<div class="notice notice-<?php echo esc_attr( $notes[ $notice ][0] ); ?> inline"><p><?php echo esc_html( $notes[ $notice ][1] ); ?></p></div>
+			<?php endif; ?>
+
+			<table class="widefat striped wplc-agent-table">
+				<thead>
+					<tr>
+						<th scope="col"><?php esc_html_e( 'Name', 'wp-live-chat' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Username', 'wp-live-chat' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Email', 'wp-live-chat' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Actions', 'wp-live-chat' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php foreach ( $agents as $agent ) : ?>
+						<tr>
+							<td>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wplc-agent-rename">
+									<input type="hidden" name="action" value="wplc_rename_agent">
+									<input type="hidden" name="user_id" value="<?php echo (int) $agent->ID; ?>">
+									<?php wp_nonce_field( 'wplc_agents' ); ?>
+									<label class="screen-reader-text" for="wplc-agent-name-<?php echo (int) $agent->ID; ?>"><?php esc_html_e( 'Display name', 'wp-live-chat' ); ?></label>
+									<input type="text" id="wplc-agent-name-<?php echo (int) $agent->ID; ?>" name="display_name" value="<?php echo esc_attr( $agent->display_name ); ?>" maxlength="100">
+									<button type="submit" class="button button-small"><?php esc_html_e( 'Save name', 'wp-live-chat' ); ?></button>
+								</form>
+							</td>
+							<td><code><?php echo esc_html( $agent->user_login ); ?></code></td>
+							<td><?php echo esc_html( $agent->user_email ); ?></td>
+							<td>
+								<?php if ( (int) $agent->ID === get_current_user_id() ) : ?>
+									<span class="description"><?php esc_html_e( 'You', 'wp-live-chat' ); ?></span>
+								<?php elseif ( user_can( $agent, 'manage_options' ) ) : ?>
+									<span class="description" title="<?php esc_attr_e( 'Administrators keep chat access through the administrator role.', 'wp-live-chat' ); ?>"><?php esc_html_e( 'Administrator access', 'wp-live-chat' ); ?></span>
+								<?php else : ?>
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Remove chat access for this user?', 'wp-live-chat' ) ); ?>');">
+										<input type="hidden" name="action" value="wplc_remove_agent">
+										<input type="hidden" name="user_id" value="<?php echo (int) $agent->ID; ?>">
+										<?php wp_nonce_field( 'wplc_agents' ); ?>
+										<button type="submit" class="button button-small wplc-danger"><?php esc_html_e( 'Remove', 'wp-live-chat' ); ?></button>
+									</form>
+								<?php endif; ?>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
+
+			<h3><?php esc_html_e( 'Add an existing user', 'wp-live-chat' ); ?></h3>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wplc-agent-add">
+				<input type="hidden" name="action" value="wplc_add_agent">
+				<?php wp_nonce_field( 'wplc_agents' ); ?>
+				<label class="screen-reader-text" for="wplc-agent-user"><?php esc_html_e( 'Email address or username', 'wp-live-chat' ); ?></label>
+				<input type="text" id="wplc-agent-user" class="regular-text" name="wplc_agent_user" placeholder="<?php esc_attr_e( 'Email address or username', 'wp-live-chat' ); ?>" autocomplete="off">
+				<button type="submit" class="button"><?php esc_html_e( 'Add as agent', 'wp-live-chat' ); ?></button>
+			</form>
+
+			<h3><?php esc_html_e( 'Create a new agent account', 'wp-live-chat' ); ?></h3>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wplc-agent-add">
+				<input type="hidden" name="action" value="wplc_create_agent">
+				<?php wp_nonce_field( 'wplc_agents' ); ?>
+				<p>
+					<label class="screen-reader-text" for="wplc-agent-login"><?php esc_html_e( 'Username', 'wp-live-chat' ); ?></label>
+					<input type="text" id="wplc-agent-login" class="regular-text" name="wplc_agent_login" placeholder="<?php esc_attr_e( 'Username', 'wp-live-chat' ); ?>" autocomplete="off">
+				</p>
+				<p>
+					<label class="screen-reader-text" for="wplc-agent-email"><?php esc_html_e( 'Email address', 'wp-live-chat' ); ?></label>
+					<input type="email" id="wplc-agent-email" class="regular-text" name="wplc_agent_email" placeholder="<?php esc_attr_e( 'Email address', 'wp-live-chat' ); ?>" autocomplete="off">
+				</p>
+				<p>
+					<label class="screen-reader-text" for="wplc-agent-password"><?php esc_html_e( 'Password', 'wp-live-chat' ); ?></label>
+					<input type="password" id="wplc-agent-password" class="regular-text" name="wplc_agent_password" placeholder="<?php esc_attr_e( 'Password (at least 8 characters)', 'wp-live-chat' ); ?>" autocomplete="new-password">
+				</p>
+				<button type="submit" class="button button-primary"><?php esc_html_e( 'Create account', 'wp-live-chat' ); ?></button>
+			</form>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Shared capability and nonce check for the agent actions.
+	 *
+	 * @return void
+	 */
+	private static function guard_agent_request() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to manage agents.', 'wp-live-chat' ) );
+		}
+
+		check_admin_referer( 'wplc_agents' );
+	}
+
+	/**
+	 * Send the browser back to the agents panel with a notice.
+	 *
+	 * @param string $notice Notice key.
+	 * @return void
+	 */
+	private static function agent_redirect( $notice ) {
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'              => 'wplc-settings',
+					'wplc_agent_notice' => $notice,
+				),
+				admin_url( 'admin.php' )
+			) . '#wplc-agents'
+		);
+		exit;
+	}
+
+	/**
+	 * Give a user chat access and remember them as an agent.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return void
+	 */
+	private static function grant_agent( $user_id ) {
+		$user = get_userdata( $user_id );
+
+		if ( ! $user ) {
+			return;
+		}
+
+		$user->add_cap( 'wplc_manage_chats' );
+
+		$ids   = get_option( 'wplc_agents', array() );
+		$ids   = is_array( $ids ) ? array_map( 'absint', $ids ) : array();
+		$ids[] = (int) $user_id;
+
+		update_option( 'wplc_agents', array_values( array_unique( array_filter( $ids ) ) ) );
+	}
+
+	/**
+	 * Grant chat access to an existing WordPress user.
+	 *
+	 * @return void
+	 */
+	public static function handle_add_agent() {
+		self::guard_agent_request();
+
+		$login = isset( $_POST['wplc_agent_user'] ) ? sanitize_text_field( wp_unslash( $_POST['wplc_agent_user'] ) ) : '';
+		$user  = is_email( $login ) ? get_user_by( 'email', $login ) : get_user_by( 'login', $login );
+
+		if ( ! $user ) {
+			self::agent_redirect( 'missing' );
+		}
+
+		self::grant_agent( (int) $user->ID );
+		self::agent_redirect( 'added' );
+	}
+
+	/**
+	 * Create a WordPress account for a new agent.
+	 *
+	 * @return void
+	 */
+	public static function handle_create_agent() {
+		self::guard_agent_request();
+
+		$login    = isset( $_POST['wplc_agent_login'] ) ? sanitize_user( wp_unslash( $_POST['wplc_agent_login'] ) ) : '';
+		$email    = isset( $_POST['wplc_agent_email'] ) ? sanitize_email( wp_unslash( $_POST['wplc_agent_email'] ) ) : '';
+		$password = isset( $_POST['wplc_agent_password'] ) ? (string) wp_unslash( $_POST['wplc_agent_password'] ) : '';
+
+		if ( '' === $login || ! validate_username( $login ) || ! is_email( $email ) ) {
+			self::agent_redirect( 'invalid' );
+		}
+
+		if ( username_exists( $login ) || email_exists( $email ) ) {
+			self::agent_redirect( 'exists' );
+		}
+
+		if ( strlen( $password ) < 8 ) {
+			self::agent_redirect( 'weak' );
+		}
+
+		$user_id = wp_create_user( $login, $password, $email );
+
+		if ( is_wp_error( $user_id ) ) {
+			self::agent_redirect( 'invalid' );
+		}
+
+		$user = new WP_User( (int) $user_id );
+		$user->set_role( 'subscriber' );
+
+		self::grant_agent( (int) $user_id );
+		self::agent_redirect( 'created' );
+	}
+
+	/**
+	 * Remove a user's chat access.
+	 *
+	 * @return void
+	 */
+	public static function handle_remove_agent() {
+		self::guard_agent_request();
+
+		$user_id = isset( $_POST['user_id'] ) ? absint( $_POST['user_id'] ) : 0;
+
+		if ( ! $user_id || $user_id === get_current_user_id() ) {
+			self::agent_redirect( 'self' );
+		}
+
+		$user = get_userdata( $user_id );
+
+		if ( ! $user ) {
+			self::agent_redirect( 'missing' );
+		}
+
+		if ( user_can( $user, 'manage_options' ) ) {
+			self::agent_redirect( 'admin' );
+		}
+
+		$ids = get_option( 'wplc_agents', array() );
+		$ids = is_array( $ids ) ? array_map( 'absint', $ids ) : array();
+
+		update_option( 'wplc_agents', array_values( array_diff( $ids, array( $user_id ) ) ) );
+
+		if ( ! user_can( $user, 'manage_options' ) ) {
+			$user->remove_cap( 'wplc_manage_chats' );
+		}
+
+		self::agent_redirect( 'removed' );
+	}
+
+	/**
+	 * Rename an agent (the WordPress display name).
+	 *
+	 * @return void
+	 */
+	public static function handle_rename_agent() {
+		self::guard_agent_request();
+
+		$user_id = isset( $_POST['user_id'] ) ? absint( $_POST['user_id'] ) : 0;
+		$name    = isset( $_POST['display_name'] ) ? sanitize_text_field( wp_unslash( $_POST['display_name'] ) ) : '';
+
+		if ( ! $user_id || '' === $name || ! get_userdata( $user_id ) ) {
+			self::agent_redirect( 'invalid' );
+		}
+
+		wp_update_user(
+			array(
+				'ID'           => $user_id,
+				'display_name' => $name,
+			)
+		);
+
+		self::agent_redirect( 'renamed' );
 	}
 
 	/**
