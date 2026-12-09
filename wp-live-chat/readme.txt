@@ -71,6 +71,10 @@ Yes. **Live Chat → Settings → Agents and users** lists everyone who can open
 
 There are two, both optional. The **outside business hours** reply is sent right after the greeting when someone starts a chat while the schedule is closed. The **when no agent is online** reply is sent during business hours whenever no one has the Conversations screen open. Both are off with their checkboxes and send nothing when the message box is empty.
 
+= Does the plugin email me when a chat starts? =
+
+Yes, if **Live Chat → Settings → Alerts and ratings → Email alerts** is on. When a visitor starts a chat while no agent has the Conversations screen open, the site administrator (the address under **Settings → General**) gets an email with the visitor's name, email, phone and the page they started from. Turn the option off if you do not want these messages.
+
 = How do business hours work? =
 
 Open **Live Chat → Settings → Business hours**, enable the schedule and set the opening and closing time for each weekday, or mark a day closed. Times use the WordPress timezone from **Settings → General**. Outside the schedule the widget shows the closed message with the next opening time, no visitor is told an agent is online, and the offline auto-reply is sent automatically when someone starts a chat. A closing time earlier than the opening time means the window runs past midnight, e.g. 18:00–02:00.

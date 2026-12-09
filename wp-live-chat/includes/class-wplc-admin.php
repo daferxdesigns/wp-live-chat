@@ -296,7 +296,8 @@ class WPLC_Admin {
 
 		$output['quick_replies'] = implode( "\n", array_slice( $lines, 0, 30 ) );
 
-		$output['admin_sound']    = empty( $input['admin_sound'] ) ? 0 : 1;
+				$output['admin_sound']   = empty( $input['admin_sound'] ) ? 0 : 1;
+		$output['email_admin_on_new_chat'] = empty( $input['email_admin_on_new_chat'] ) ? 0 : 1;
 		$output['rating_enabled'] = empty( $input['rating_enabled'] ) ? 0 : 1;
 
 		return $output;
@@ -477,6 +478,7 @@ class WPLC_Admin {
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Pages', 'wp-live-chat' ); ?></th>
 						<td>
+							<input type="search" id="wplc-page-search" class="regular-text" placeholder="<?php esc_attr_e( 'Search pages…', 'wp-live-chat' ); ?>" autocomplete="off" style="margin-bottom:8px;">
 							<fieldset class="wplc-pages">
 								<?php foreach ( get_pages( array( 'post_status' => 'publish' ) ) as $wplc_page ) : ?>
 									<label class="wplc-check">
@@ -726,6 +728,18 @@ class WPLC_Admin {
 					</tr>
 
 					<tr>
+						<th scope="row"><?php esc_html_e( 'Email alerts', 'wp-live-chat' ); ?></th>
+						<td>
+							<label>
+								<input type="hidden" name="wplc_settings[email_admin_on_new_chat]" value="0">
+								<input type="checkbox" name="wplc_settings[email_admin_on_new_chat]" value="1" <?php checked( 1, $settings['email_admin_on_new_chat'] ); ?>>
+								<?php esc_html_e( 'Email the site administrator when a new chat starts while no agent is online', 'wp-live-chat' ); ?>
+							</label>
+							<p class="description"><?php esc_html_e( 'Sent to the address under Settings → General. Includes the visitor name, email, phone and the page they started from.', 'wp-live-chat' ); ?></p>
+						</td>
+					</tr>
+
+					<tr>
 						<th scope="row"><?php esc_html_e( 'Ratings', 'wp-live-chat' ); ?></th>
 						<td>
 							<label>
@@ -751,6 +765,24 @@ class WPLC_Admin {
 
 				<?php submit_button(); ?>
 			</form>
+
+			<script>
+			(function () {
+				var input = document.getElementById('wplc-page-search');
+				var fieldset = document.querySelector('.wplc-pages');
+
+				if (!input || !fieldset) {
+					return;
+				}
+
+				input.addEventListener('input', function () {
+					var query = input.value.toLowerCase().trim();
+					fieldset.querySelectorAll('label.wplc-check').forEach(function (label) {
+						label.style.display = (!query || label.textContent.toLowerCase().indexOf(query) !== -1) ? '' : 'none';
+					});
+				});
+			})();
+			</script>
 
 			<?php self::render_agents_section(); ?>
 		</div>

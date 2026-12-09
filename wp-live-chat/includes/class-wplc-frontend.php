@@ -109,6 +109,9 @@ class WPLC_Frontend {
 		}
 
 		$icon_color = sanitize_hex_color( $settings['launcher_icon_color'] );
+		if ( ! $icon_color ) {
+			$icon_color = '#22c55e';
+		}
 		if ( $icon_color ) {
 			wp_add_inline_style( 'wplc-widget', '.wplc{--wplc-launcher-ink:' . $icon_color . ';}' );
 		}

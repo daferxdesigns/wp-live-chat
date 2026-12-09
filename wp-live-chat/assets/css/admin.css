@@ -541,6 +541,22 @@
 	margin: 0 16px 6px 0;
 }
 
+.wplc-pages {
+	display: block;
+	max-height: 220px;
+	overflow: auto;
+	border: 1px solid #dcdcde;
+	padding: 8px 10px;
+	border-radius: 4px;
+	background: #fff;
+}
+
+.wplc-pages label.wplc-check {
+	display: inline-flex;
+	width: 48%;
+	margin: 0 0 6px 0;
+}
+
 .wplc-agents {
 	max-width: 980px;
 	margin: 16px 0 24px;
