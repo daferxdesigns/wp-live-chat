@@ -714,13 +714,6 @@ class WPLC_DB {
 			$params[] = (string) $args['status'];
 		}
 
-		$month = isset( $args['month'] ) ? (string) $args['month'] : '';
-
-		if ( preg_match( '/^\d{4}-\d{2}$/', $month ) ) {
-			$where   .= " AND DATE_FORMAT(c.created_at, '%Y-%m') = %s";
-			$params[] = $month;
-		}
-
 		return array( $where, $params );
 	}
 
@@ -739,7 +732,6 @@ class WPLC_DB {
 				'search'      => '',
 				'lead_status' => '',
 				'status'      => '',
-				'month'       => '',
 				'per_page'    => 25,
 				'page'        => 1,
 				'orderby'     => 'created_at',
@@ -793,7 +785,6 @@ class WPLC_DB {
 				'search'      => '',
 				'lead_status' => '',
 				'status'      => '',
-				'month'       => '',
 			)
 		);
 
@@ -827,49 +818,6 @@ class WPLC_DB {
 			'rating'   => (float) $wpdb->get_var( "SELECT AVG(rating) FROM {$conversations} WHERE rating > 0" ),
 			'rated'    => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$conversations} WHERE rating > 0" ),
 		);
-	}
-
-	/**
-	 * Number of leads in each stage, using the same filters as the lead list.
-	 *
-	 * The stage filter is left out on purpose so every tab gets a number.
-	 *
-	 * @param array $args search, status, month.
-	 * @return array
-	 */
-	public static function lead_stage_counts( $args = array() ) {
-		global $wpdb;
-
-		$args = wp_parse_args(
-			$args,
-			array(
-				'search'      => '',
-				'lead_status' => '',
-				'status'      => '',
-				'month'       => '',
-			)
-		);
-
-		$args['lead_status'] = '';
-
-		list( $where, $params ) = self::leads_where( $args );
-
-		$sql = 'SELECT c.lead_status, COUNT(*) AS total FROM ' . self::conversations_table() . ' c WHERE ' . $where . ' GROUP BY c.lead_status';
-
-		if ( $params ) {
-			$sql = $wpdb->prepare( $sql, $params );
-		}
-
-		$counts = array_fill_keys( array_keys( self::lead_statuses() ), 0 );
-		$rows   = $wpdb->get_results( $sql );
-
-		foreach ( (array) $rows as $row ) {
-			if ( isset( $counts[ $row->lead_status ] ) ) {
-				$counts[ $row->lead_status ] = (int) $row->total;
-			}
-		}
-
-		return $counts;
 	}
 
 	/**

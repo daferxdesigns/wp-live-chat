@@ -136,12 +136,7 @@ class WPLC_Admin {
 					'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 					'nonce'   => wp_create_nonce( 'wplc_admin' ),
 					'i18n'    => array(
-						'error'    => __( 'Could not save the lead stage. Please try again.', 'wp-live-chat' ),
-						'open'     => __( 'Open', 'wp-live-chat' ),
-						'closed'   => __( 'Closed', 'wp-live-chat' ),
-						'noRating' => __( 'No rating', 'wp-live-chat' ),
-						'copied'   => __( 'Copied', 'wp-live-chat' ),
-						'copy'     => __( 'Copy email', 'wp-live-chat' ),
+						'error' => __( 'Could not save the lead stage. Please try again.', 'wp-live-chat' ),
 					),
 				)
 			);
@@ -1264,28 +1259,15 @@ class WPLC_Admin {
 		$search      = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 		$lead_status = isset( $_GET['lead_status'] ) ? sanitize_key( wp_unslash( $_GET['lead_status'] ) ) : '';
 		$status      = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
-		$month       = isset( $_GET['month'] ) ? sanitize_text_field( wp_unslash( $_GET['month'] ) ) : '';
 		$paged       = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
-		$per_page    = isset( $_GET['per_page'] ) ? absint( $_GET['per_page'] ) : 25;
+		$per_page    = 25;
 
-		if ( ! in_array( $per_page, array( 10, 25, 50, 100 ), true ) ) {
-			$per_page = 25;
-		}
-
-		$statuses     = WPLC_DB::lead_statuses();
-		$totals       = WPLC_DB::lead_totals();
-		$stage_counts = WPLC_DB::lead_stage_counts(
-			array(
-				'search' => $search,
-				'status' => $status,
-				'month'  => $month,
-			)
-		);
-		$args         = array(
+		$statuses = WPLC_DB::lead_statuses();
+		$totals   = WPLC_DB::lead_totals();
+		$args     = array(
 			'search'      => $search,
 			'lead_status' => $lead_status,
 			'status'      => $status,
-			'month'       => $month,
 			'per_page'    => $per_page,
 			'page'        => $paged,
 		);
@@ -1301,132 +1283,59 @@ class WPLC_Admin {
 					's'           => $search,
 					'lead_status' => $lead_status,
 					'status'      => $status,
-					'month'       => $month,
 				),
 				admin_url( 'admin-post.php' )
 			),
 			'wplc_export_leads'
 		);
-
-		$base_url = add_query_arg(
-			array(
-				'page'        => 'wplc-leads',
-				's'           => $search,
-				'lead_status' => $lead_status,
-				'status'      => $status,
-				'month'       => $month,
-				'per_page'    => $per_page,
-			),
-			admin_url( 'admin.php' )
-		);
-
-		$has_filters = '' !== $search || '' !== $lead_status || '' !== $status || '' !== $month;
 		?>
 		<div class="wrap wplc-leads">
-			<div class="wplc-leads-head">
-				<div>
-					<h1 class="wplc-admin-title"><?php esc_html_e( 'Leads', 'wp-live-chat' ); ?></h1>
-					<p class="wplc-leads-sub"><?php esc_html_e( 'Every conversation is captured here with the details the visitor shared, its stage and a link to the chat.', 'wp-live-chat' ); ?></p>
-				</div>
-				<a class="button button-primary wplc-export" href="<?php echo esc_url( $export_url ); ?>">
-					<span class="dashicons dashicons-download" aria-hidden="true"></span>
-					<?php esc_html_e( 'Export CSV', 'wp-live-chat' ); ?>
-				</a>
-			</div>
+			<h1 class="wplc-admin-title">
+				<?php esc_html_e( 'Leads', 'wp-live-chat' ); ?>
+				<a class="button button-primary wplc-export" href="<?php echo esc_url( $export_url ); ?>"><?php esc_html_e( 'Export CSV', 'wp-live-chat' ); ?></a>
+			</h1>
 
 			<div class="wplc-lead-stats">
+				<div class="wplc-stat"><span><?php esc_html_e( 'Total leads', 'wp-live-chat' ); ?></span><strong><?php echo esc_html( number_format_i18n( $totals['total'] ) ); ?></strong></div>
+				<div class="wplc-stat"><span><?php esc_html_e( 'Last 7 days', 'wp-live-chat' ); ?></span><strong><?php echo esc_html( number_format_i18n( $totals['week'] ) ); ?></strong></div>
+				<div class="wplc-stat"><span><?php esc_html_e( 'Not worked yet', 'wp-live-chat' ); ?></span><strong><?php echo esc_html( number_format_i18n( $totals['new'] ) ); ?></strong></div>
+				<div class="wplc-stat"><span><?php esc_html_e( 'Won', 'wp-live-chat' ); ?></span><strong><?php echo esc_html( number_format_i18n( $totals['won'] ) ); ?></strong></div>
 				<div class="wplc-stat">
-					<span class="wplc-stat-icon wplc-stat-icon--blue"><span class="dashicons dashicons-groups" aria-hidden="true"></span></span>
-					<div><span><?php esc_html_e( 'Total leads', 'wp-live-chat' ); ?></span><strong><?php echo esc_html( number_format_i18n( $totals['total'] ) ); ?></strong></div>
-				</div>
-				<div class="wplc-stat">
-					<span class="wplc-stat-icon wplc-stat-icon--green"><span class="dashicons dashicons-chart-line" aria-hidden="true"></span></span>
-					<div><span><?php esc_html_e( 'Last 7 days', 'wp-live-chat' ); ?></span><strong><?php echo esc_html( number_format_i18n( $totals['week'] ) ); ?></strong></div>
-				</div>
-				<div class="wplc-stat">
-					<span class="wplc-stat-icon wplc-stat-icon--amber"><span class="dashicons dashicons-flag" aria-hidden="true"></span></span>
-					<div><span><?php esc_html_e( 'Not worked yet', 'wp-live-chat' ); ?></span><strong><?php echo esc_html( number_format_i18n( $totals['new'] ) ); ?></strong></div>
-				</div>
-				<div class="wplc-stat">
-					<span class="wplc-stat-icon wplc-stat-icon--violet"><span class="dashicons dashicons-awards" aria-hidden="true"></span></span>
-					<div><span><?php esc_html_e( 'Won', 'wp-live-chat' ); ?></span><strong><?php echo esc_html( number_format_i18n( $totals['won'] ) ); ?></strong></div>
-				</div>
-				<div class="wplc-stat">
-					<span class="wplc-stat-icon wplc-stat-icon--pink"><span class="dashicons dashicons-star-filled" aria-hidden="true"></span></span>
-					<div>
-						<span><?php esc_html_e( 'Average rating', 'wp-live-chat' ); ?></span>
-						<strong>
-							<?php
-							if ( $totals['rated'] > 0 ) {
-								echo esc_html( number_format_i18n( $totals['rating'], 1 ) . ' / 5' );
-							} else {
-								esc_html_e( 'No ratings yet', 'wp-live-chat' );
-							}
-							?>
-						</strong>
-					</div>
+					<span><?php esc_html_e( 'Average rating', 'wp-live-chat' ); ?></span>
+					<strong>
+						<?php
+						if ( $totals['rated'] > 0 ) {
+							echo esc_html( number_format_i18n( $totals['rating'], 1 ) . ' / 5' );
+						} else {
+							esc_html_e( 'No ratings yet', 'wp-live-chat' );
+						}
+						?>
+					</strong>
 				</div>
 			</div>
-
-			<nav class="wplc-lead-tabs" aria-label="<?php esc_attr_e( 'Filter leads by stage', 'wp-live-chat' ); ?>">
-				<?php
-				$tabs = array( '' => __( 'All leads', 'wp-live-chat' ) ) + $statuses;
-				$all_count = array_sum( $stage_counts );
-
-				foreach ( $tabs as $tab_key => $tab_label ) :
-					$tab_count = '' === $tab_key ? $all_count : ( isset( $stage_counts[ $tab_key ] ) ? $stage_counts[ $tab_key ] : 0 );
-					$tab_url   = add_query_arg(
-						array(
-							'page'        => 'wplc-leads',
-							'lead_status' => $tab_key,
-														's'           => $search,
-							'status'      => $status,
-							'month'       => $month,
-							'per_page'    => $per_page,
-						),
-						admin_url( 'admin.php' )
-					);
-				?>
-					<a class="wplc-lead-tab<?php echo $lead_status === $tab_key ? ' is-active' : ''; ?>" href="<?php echo esc_url( $tab_url ); ?>">
-						<?php echo esc_html( $tab_label ); ?>
-						<span class="wplc-lead-tab-count"><?php echo esc_html( number_format_i18n( $tab_count ) ); ?></span>
-					</a>
-				<?php endforeach; ?>
-			</nav>
 
 			<form class="wplc-toolbar wplc-lead-filters" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
 				<input type="hidden" name="page" value="wplc-leads">
-				<input type="hidden" name="lead_status" value="<?php echo esc_attr( $lead_status ); ?>">
 
-				<div class="wplc-search-wrap">
-					<span class="dashicons dashicons-search" aria-hidden="true"></span>
-					<label class="screen-reader-text" for="wplc-lead-search"><?php esc_html_e( 'Search leads', 'wp-live-chat' ); ?></label>
-					<input type="search" id="wplc-lead-search" class="wplc-search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search name, email, phone or token', 'wp-live-chat' ); ?>">
-				</div>
+				<label class="screen-reader-text" for="wplc-lead-search"><?php esc_html_e( 'Search leads', 'wp-live-chat' ); ?></label>
+				<input type="search" id="wplc-lead-search" class="wplc-search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Name, email, phone or token', 'wp-live-chat' ); ?>">
 
-				<label class="screen-reader-text" for="wplc-lead-month"><?php esc_html_e( 'Month', 'wp-live-chat' ); ?></label>
-				<input type="month" id="wplc-lead-month" name="month" value="<?php echo esc_attr( $month ); ?>">
+				<label class="screen-reader-text" for="wplc-lead-filter"><?php esc_html_e( 'Lead stage', 'wp-live-chat' ); ?></label>
+				<select id="wplc-lead-filter" name="lead_status">
+					<option value=""><?php esc_html_e( 'All stages', 'wp-live-chat' ); ?></option>
+					<?php foreach ( $statuses as $stage_key => $stage_label ) : ?>
+						<option value="<?php echo esc_attr( $stage_key ); ?>" <?php selected( $lead_status, $stage_key ); ?>><?php echo esc_html( $stage_label ); ?></option>
+					<?php endforeach; ?>
+				</select>
 
 				<label class="screen-reader-text" for="wplc-chat-filter"><?php esc_html_e( 'Chat status', 'wp-live-chat' ); ?></label>
 				<select id="wplc-chat-filter" name="status">
-					<option value=""><?php esc_html_e( 'Any chat status', 'wp-live-chat' ); ?></option>
+					<option value=""><?php esc_html_e( 'Open and closed', 'wp-live-chat' ); ?></option>
 					<option value="open" <?php selected( $status, 'open' ); ?>><?php esc_html_e( 'Chat open', 'wp-live-chat' ); ?></option>
 					<option value="closed" <?php selected( $status, 'closed' ); ?>><?php esc_html_e( 'Chat closed', 'wp-live-chat' ); ?></option>
 				</select>
 
-				<label class="screen-reader-text" for="wplc-lead-per-page"><?php esc_html_e( 'Leads per page', 'wp-live-chat' ); ?></label>
-				<select id="wplc-lead-per-page" name="per_page">
-					<?php foreach ( array( 10, 25, 50, 100 ) as $size ) : ?>
-						<option value="<?php echo (int) $size; ?>" <?php selected( $per_page, $size ); ?>><?php echo esc_html( sprintf( /* translators: %d: number of rows */ __( '%d per page', 'wp-live-chat' ), $size ) ); ?></option>
-					<?php endforeach; ?>
-				</select>
-
 				<button type="submit" class="button"><?php esc_html_e( 'Filter', 'wp-live-chat' ); ?></button>
-
-				<?php if ( $has_filters ) : ?>
-					<a class="button button-link" href="<?php echo esc_url( admin_url( 'admin.php?page=wplc-leads' ) ); ?>"><?php esc_html_e( 'Reset', 'wp-live-chat' ); ?></a>
-				<?php endif; ?>
-
 				<span class="wplc-lead-count">
 					<?php
 					printf(
@@ -1438,122 +1347,69 @@ class WPLC_Admin {
 				</span>
 			</form>
 
-			<div class="wplc-lead-table-wrap">
-				<table class="wplc-leads-table">
-					<thead>
+			<table class="widefat striped wplc-leads-table">
+				<thead>
+					<tr>
+						<th scope="col"><?php esc_html_e( 'Name', 'wp-live-chat' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Email', 'wp-live-chat' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Phone', 'wp-live-chat' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Source page', 'wp-live-chat' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Created', 'wp-live-chat' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Stage', 'wp-live-chat' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Rating', 'wp-live-chat' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Messages', 'wp-live-chat' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Chat', 'wp-live-chat' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php if ( empty( $rows ) ) : ?>
 						<tr>
-							<th scope="col"><?php esc_html_e( 'Lead', 'wp-live-chat' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Contact', 'wp-live-chat' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Source page', 'wp-live-chat' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Created', 'wp-live-chat' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Stage', 'wp-live-chat' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Rating', 'wp-live-chat' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Messages', 'wp-live-chat' ); ?></th>
-							<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'wp-live-chat' ); ?></span></th>
+							<td colspan="9"><?php esc_html_e( 'No leads yet. Every chat started on the site shows up here with the contact details the visitor entered.', 'wp-live-chat' ); ?></td>
 						</tr>
-					</thead>
-					<tbody>
-						<?php if ( empty( $rows ) ) : ?>
+					<?php else : ?>
+						<?php foreach ( $rows as $row ) : ?>
+							<?php
+							$wplc_page    = (string) $row->page_url;
+							$wplc_parsed  = wp_parse_url( $wplc_page );
+							$wplc_source  = is_array( $wplc_parsed ) && isset( $wplc_parsed['host'] )
+								? $wplc_parsed['host'] . ( isset( $wplc_parsed['path'] ) ? $wplc_parsed['path'] : '' )
+								: $wplc_page;
+							$wplc_chat_url = add_query_arg(
+								array(
+									'page'   => 'wplc-chats',
+									'thread' => (int) $row->id,
+								),
+								admin_url( 'admin.php' )
+							);
+							?>
 							<tr>
-								<td colspan="8">
-									<div class="wplc-empty-state">
-										<span class="dashicons dashicons-email-alt" aria-hidden="true"></span>
-										<h2><?php esc_html_e( 'No leads match this view', 'wp-live-chat' ); ?></h2>
-										<p><?php esc_html_e( 'New chats appear here as soon as a visitor starts one. Change the filters or clear the search to see more.', 'wp-live-chat' ); ?></p>
-										<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=wplc-leads' ) ); ?>"><?php esc_html_e( 'Show all leads', 'wp-live-chat' ); ?></a>
-									</div>
+								<td><strong><?php echo esc_html( WPLC_DB::display_name( $row ) ); ?></strong></td>
+								<td><a href="mailto:<?php echo esc_attr( $row->visitor_email ); ?>"><?php echo esc_html( $row->visitor_email ); ?></a></td>
+								<td><a href="tel:<?php echo esc_attr( preg_replace( '/[^0-9+]/', '', $row->visitor_phone ) ); ?>"><?php echo esc_html( $row->visitor_phone ); ?></a></td>
+								<td class="wplc-lead-source" title="<?php echo esc_attr( $wplc_page ); ?>"><?php echo esc_html( $wplc_source ); ?></td>
+								<td><?php echo esc_html( get_date_from_gmt( $row->created_at, get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></td>
+								<td>
+									<label class="screen-reader-text" for="wplc-lead-<?php echo (int) $row->id; ?>"><?php esc_html_e( 'Lead stage', 'wp-live-chat' ); ?></label>
+									<select id="wplc-lead-<?php echo (int) $row->id; ?>" class="wplc-lead-select" data-id="<?php echo (int) $row->id; ?>">
+										<?php foreach ( $statuses as $stage_key => $stage_label ) : ?>
+											<option value="<?php echo esc_attr( $stage_key ); ?>" <?php selected( $row->lead_status, $stage_key ); ?>><?php echo esc_html( $stage_label ); ?></option>
+										<?php endforeach; ?>
+									</select>
 								</td>
+								<td>
+									<?php if ( (int) $row->rating > 0 ) : ?>
+										<span class="wplc-stars-static" title="<?php echo esc_attr( $row->rating . '/5' ); ?>"><?php echo esc_html( str_repeat( '★', (int) $row->rating ) . str_repeat( '☆', 5 - (int) $row->rating ) ); ?></span>
+									<?php else : ?>
+										<span class="wplc-muted">—</span>
+									<?php endif; ?>
+								</td>
+								<td><?php echo esc_html( number_format_i18n( (int) $row->message_count ) ); ?></td>
+								<td><a class="button button-small" href="<?php echo esc_url( $wplc_chat_url ); ?>"><?php esc_html_e( 'View chat', 'wp-live-chat' ); ?></a></td>
 							</tr>
-						<?php else : ?>
-							<?php foreach ( $rows as $row ) : ?>
-								<?php
-								$wplc_name    = WPLC_DB::display_name( $row );
-								$wplc_page    = (string) $row->page_url;
-								$wplc_parsed  = wp_parse_url( $wplc_page );
-								$wplc_source  = is_array( $wplc_parsed ) && isset( $wplc_parsed['host'] )
-									? $wplc_parsed['host'] . ( isset( $wplc_parsed['path'] ) ? $wplc_parsed['path'] : '' )
-									: $wplc_page;
-								$wplc_created = get_date_from_gmt( $row->created_at, get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) );
-								$wplc_ago     = human_time_diff( strtotime( $row->created_at . ' UTC' ), current_time( 'timestamp', true ) );
-								$wplc_initials = '';
-								foreach ( preg_split( '/\s+/', trim( $wplc_name ) ) as $wplc_part ) {
-									if ( '' !== $wplc_part && mb_strlen( $wplc_initials ) < 2 ) {
-										$wplc_initials .= mb_substr( $wplc_part, 0, 1 );
-									}
-								}
-								$wplc_initials = $wplc_initials ? mb_strtoupper( $wplc_initials ) : '?';
-								$wplc_chat_url = add_query_arg(
-									array(
-										'page'   => 'wplc-chats',
-										'thread' => (int) $row->id,
-									),
-									admin_url( 'admin.php' )
-								);
-								$wplc_stage_label = isset( $statuses[ $row->lead_status ] ) ? $statuses[ $row->lead_status ] : $row->lead_status;
-								?>
-								<tr class="wplc-lead-row">
-									<td>
-										<div class="wplc-lead-person">
-											<span class="wplc-avatar-initials" aria-hidden="true"><?php echo esc_html( $wplc_initials ); ?></span>
-											<div class="wplc-lead-identity">
-												<strong><?php echo esc_html( $wplc_name ); ?></strong>
-												<span class="wplc-lead-email"><?php echo esc_html( $row->visitor_email ? $row->visitor_email : __( 'No email', 'wp-live-chat' ) ); ?></span>
-											</div>
-										</div>
-									</td>
-									<td>
-										<?php if ( $row->visitor_phone ) : ?>
-											<a class="wplc-lead-phone" href="tel:<?php echo esc_attr( preg_replace( '/[^0-9+]/', '', $row->visitor_phone ) ); ?>"><?php echo esc_html( $row->visitor_phone ); ?></a>
-										<?php else : ?>
-											<span class="wplc-muted">—</span>
-										<?php endif; ?>
-									</td>
-									<td class="wplc-lead-source" title="<?php echo esc_attr( $wplc_page ); ?>">
-										<?php if ( $wplc_page ) : ?>
-											<a href="<?php echo esc_url( $wplc_page ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $wplc_source ); ?></a>
-										<?php else : ?>
-											<span class="wplc-muted">—</span>
-										<?php endif; ?>
-									</td>
-									<td>
-										<span class="wplc-when" title="<?php echo esc_attr( $wplc_created ); ?>">
-											<?php
-											printf(
-												/* translators: %s: human time difference, e.g. "2 hours" */
-												esc_html__( '%s ago', 'wp-live-chat' ),
-												esc_html( $wplc_ago )
-											);
-											?>
-										</span>
-									</td>
-									<td>
-										<label class="screen-reader-text" for="wplc-lead-<?php echo (int) $row->id; ?>"><?php esc_html_e( 'Lead stage', 'wp-live-chat' ); ?></label>
-										<select id="wplc-lead-<?php echo (int) $row->id; ?>" class="wplc-lead-select wplc-stage wplc-stage--<?php echo esc_attr( $row->lead_status ); ?>" data-id="<?php echo (int) $row->id; ?>" data-stage="<?php echo esc_attr( $row->lead_status ); ?>">
-											<?php foreach ( $statuses as $stage_key => $stage_label ) : ?>
-												<option value="<?php echo esc_attr( $stage_key ); ?>" <?php selected( $row->lead_status, $stage_key ); ?>><?php echo esc_html( $stage_label ); ?></option>
-											<?php endforeach; ?>
-										</select>
-									</td>
-									<td>
-										<?php if ( (int) $row->rating > 0 ) : ?>
-											<span class="wplc-stars-static" title="<?php echo esc_attr( $row->rating . '/5' ); ?>"><?php echo esc_html( str_repeat( '★', (int) $row->rating ) . str_repeat( '☆', 5 - (int) $row->rating ) ); ?></span>
-										<?php else : ?>
-											<span class="wplc-muted">—</span>
-										<?php endif; ?>
-									</td>
-									<td><span class="wplc-msg-count"><?php echo esc_html( number_format_i18n( (int) $row->message_count ) ); ?></span></td>
-									<td>
-										<div class="wplc-lead-actions">
-											<a class="button button-small" href="<?php echo esc_url( $wplc_chat_url ); ?>"><?php esc_html_e( 'View chat', 'wp-live-chat' ); ?></a>
-											<button type="button" class="button button-small wplc-lead-details" data-name="<?php echo esc_attr( $wplc_name ); ?>" data-email="<?php echo esc_attr( $row->visitor_email ); ?>" data-phone="<?php echo esc_attr( $row->visitor_phone ); ?>" data-page="<?php echo esc_attr( $wplc_page ); ?>" data-created="<?php echo esc_attr( $wplc_created ); ?>" data-stage="<?php echo esc_attr( $wplc_stage_label ); ?>" data-rating="<?php echo esc_attr( (int) $row->rating ); ?>" data-messages="<?php echo esc_attr( (int) $row->message_count ); ?>" data-status="<?php echo esc_attr( $row->status ); ?>" data-chat="<?php echo esc_url( $wplc_chat_url ); ?>"><?php esc_html_e( 'Details', 'wp-live-chat' ); ?></button>
-										</div>
-									</td>
-								</tr>
-							<?php endforeach; ?>
-						<?php endif; ?>
-					</tbody>
-				</table>
-			</div>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
 
 			<?php if ( $pages > 1 ) : ?>
 				<div class="tablenav">
@@ -1562,7 +1418,7 @@ class WPLC_Admin {
 						echo wp_kses_post(
 							paginate_links(
 								array(
-									'base'      => add_query_arg( 'paged', '%#%', $base_url ),
+									'base'      => add_query_arg( 'paged', '%#%' ),
 									'format'    => '',
 									'current'   => $paged,
 									'total'     => $pages,
@@ -1575,43 +1431,6 @@ class WPLC_Admin {
 					</div>
 				</div>
 			<?php endif; ?>
-
-			<div class="wplc-lead-overlay" id="wplc-lead-overlay" hidden></div>
-			<aside class="wplc-lead-drawer" id="wplc-lead-drawer" aria-hidden="true" aria-labelledby="wplc-lead-drawer-title">
-				<div class="wplc-lead-drawer-head">
-					<div>
-						<span class="wplc-lead-drawer-kicker"><?php esc_html_e( 'Lead details', 'wp-live-chat' ); ?></span>
-						<h2 id="wplc-lead-drawer-title"></h2>
-					</div>
-					<button type="button" class="wplc-lead-drawer-close" id="wplc-lead-drawer-close" aria-label="<?php esc_attr_e( 'Close details', 'wp-live-chat' ); ?>">
-						<span class="dashicons dashicons-no-alt" aria-hidden="true"></span>
-					</button>
-				</div>
-				<div class="wplc-lead-drawer-body">
-					<dl class="wplc-lead-detail-list">
-						<dt><?php esc_html_e( 'Email', 'wp-live-chat' ); ?></dt>
-						<dd data-field="email"></dd>
-						<dt><?php esc_html_e( 'Phone', 'wp-live-chat' ); ?></dt>
-						<dd data-field="phone"></dd>
-						<dt><?php esc_html_e( 'Stage', 'wp-live-chat' ); ?></dt>
-						<dd data-field="stage"></dd>
-						<dt><?php esc_html_e( 'Chat status', 'wp-live-chat' ); ?></dt>
-						<dd data-field="status"></dd>
-						<dt><?php esc_html_e( 'Messages', 'wp-live-chat' ); ?></dt>
-						<dd data-field="messages"></dd>
-						<dt><?php esc_html_e( 'Rating', 'wp-live-chat' ); ?></dt>
-						<dd data-field="rating"></dd>
-						<dt><?php esc_html_e( 'Created', 'wp-live-chat' ); ?></dt>
-						<dd data-field="created"></dd>
-						<dt><?php esc_html_e( 'Source page', 'wp-live-chat' ); ?></dt>
-						<dd data-field="page"></dd>
-					</dl>
-					<div class="wplc-lead-drawer-actions">
-						<a class="button button-primary" data-field="chat" href="#"><?php esc_html_e( 'Open chat', 'wp-live-chat' ); ?></a>
-						<button type="button" class="button" id="wplc-lead-copy-email"><?php esc_html_e( 'Copy email', 'wp-live-chat' ); ?></button>
-					</div>
-				</div>
-			</aside>
 		</div>
 		<?php
 	}
@@ -1631,7 +1450,6 @@ class WPLC_Admin {
 		$search      = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 		$lead_status = isset( $_GET['lead_status'] ) ? sanitize_key( wp_unslash( $_GET['lead_status'] ) ) : '';
 		$status      = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
-		$month       = isset( $_GET['month'] ) ? sanitize_text_field( wp_unslash( $_GET['month'] ) ) : '';
 
 		$rows = array();
 		$page = 1;
@@ -1642,7 +1460,6 @@ class WPLC_Admin {
 					'search'      => $search,
 					'lead_status' => $lead_status,
 					'status'      => $status,
-					'month'       => $month,
 					'per_page'    => 200,
 					'page'        => $page,
 				)

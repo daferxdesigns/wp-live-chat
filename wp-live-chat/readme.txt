@@ -4,7 +4,7 @@ Tags: live chat, chat, support, customer service, messaging
 Requires at least: 5.8
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.5.0
 License: Proprietary
 
 A self-hosted live chat widget with an agent dashboard. No third-party service, no account, no monthly fee.
@@ -134,11 +134,6 @@ Yes. **Live Chat → Settings → Where to show** lets you show the chat on all 
 
 == Changelog ==
 
-= 1.6.0 =
-* New: redesigned Leads screen — KPI cards, stage tabs with counts, month filter, rows-per-page, avatars, relative dates, colour-coded stage pills, an empty state and a slide-over lead details panel with a copy-email button.
-* New: month filter in the leads query and CSV export.
-* Fix: stage tab counts now follow the search, month and chat-status filters, and the active tab and filters stay when you change page.
-
 = 1.5.0 =
 * New: **Before the chat starts** settings — switch the pre-chat form off for one-click guest chats, or choose which of first name, last name, email and contact number are required. The start endpoint enforces the same rules.
 * New: separate **icon colour** for the chat launcher, alongside the existing button colour.
@@ -192,9 +187,6 @@ Yes. **Live Chat → Settings → Where to show** lets you show the chat on all 
 * Initial release: widget, dashboard, settings, uninstall handling.
 
 == Upgrade Notice ==
-
-= 1.6.0 =
-Rebuilds the Leads screen with a cleaner layout, stage tabs, month filters and a details panel. No database changes.
 
 = 1.5.0 =
 Adds per-field pre-chat requirements (or no form at all), a launcher icon colour, a during-hours away auto-reply, and agent management. No database changes.
