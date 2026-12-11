@@ -4,7 +4,7 @@ Tags: live chat, chat, support, customer service, messaging
 Requires at least: 5.8
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.8.6
+Stable tag: 1.8.10
 License: Proprietary
 
 A self-hosted live chat widget with an agent dashboard. No third-party service, no account, no monthly fee.
@@ -133,6 +133,20 @@ Yes. **Live Chat → Settings → Where to show** lets you show the chat on all 
 2. The agent dashboard.
 
 == Changelog ==
+
+= 1.8.10 =
+* Fix: the chat button no longer turns purple when clicked or while the chat is open. The plugin forces its background and icon colour on every state.
+* Fix: the close button colour is forced, so a theme cannot recolour it.
+
+= 1.8.9 =
+* Fix: the icon hover colour setting now changes the icon colour on hover. Added a CSS fallback so it works even if JavaScript is blocked.
+
+= 1.8.8 =
+* Fix: the chat button shape now follows the setting (circle or rounded) even when the theme sets its own border radius.
+* Fix: the close button and the chat button hover no longer show a theme colour such as purple. The plugin forces its own colours with JavaScript.
+
+= 1.8.7 =
+* Fix: starting a new chat now resets the badge count, the typing indicator and the polling state, so the old conversation cannot leak into the new one.
 
 = 1.8.6 =
 * New: when a chat is closed, a **Start a new chat** button shows in the chat window. It clears the old conversation and starts a fresh one.

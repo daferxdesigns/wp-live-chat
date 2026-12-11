@@ -564,3 +564,18 @@
 		transition: none;
 	}
 }
+
+/* Force close-button hover over theme styles */
+.wplc-close:hover {
+	background: rgba(255, 255, 255, 0.16) !important;
+}
+
+/* Force close-button colours over theme styles */
+.wplc-close,
+.wplc-close:hover,
+.wplc-close:active,
+.wplc-close:focus,
+.wplc-close:focus-visible {
+	background: transparent !important;
+	color: #fff !important;
+}

@@ -104,8 +104,11 @@ class WPLC_Frontend {
 		}
 
 		$launcher = sanitize_hex_color( $settings['launcher_color'] );
-		if ( $launcher && $launcher !== $accent ) {
-			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher{background:' . $launcher . ';}' );
+		if ( ! $launcher ) {
+			$launcher = $accent;
+		}
+		if ( $launcher ) {
+			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher, .wplc .wplc-launcher:hover, .wplc .wplc-launcher:active, .wplc .wplc-launcher:focus, .wplc .wplc-launcher:focus-visible, .wplc--open .wplc-launcher{background:' . $launcher . ' !important;}' );
 		}
 
 		$icon_color = sanitize_hex_color( $settings['launcher_icon_color'] );
@@ -114,10 +117,13 @@ class WPLC_Frontend {
 		}
 		if ( $icon_color ) {
 			wp_add_inline_style( 'wplc-widget', '.wplc{--wplc-launcher-ink:' . $icon_color . ';}' );
+			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher, .wplc .wplc-launcher:hover, .wplc .wplc-launcher:active, .wplc .wplc-launcher:focus, .wplc .wplc-launcher:focus-visible, .wplc--open .wplc-launcher{color:' . $icon_color . ' !important;}' );
 		}
 
 		if ( isset( $settings['launcher_shape'] ) && 'rounded' === $settings['launcher_shape'] ) {
-			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher{border-radius:18px;}' );
+			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher{border-radius:18px !important;}' );
+		} else {
+			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher{border-radius:50% !important;}' );
 		}
 
 		$border_width = isset( $settings['launcher_border_width'] ) ? max( 0, min( 8, (int) $settings['launcher_border_width'] ) ) : 0;
@@ -312,7 +318,7 @@ class WPLC_Frontend {
 				</form>
 			</div>
 
-			<button type="button" class="wplc-launcher" id="wplc-launcher" aria-expanded="false" aria-controls="wplc-panel">
+			<button type="button" class="wplc-launcher" id="wplc-launcher" aria-expanded="false" aria-controls="wplc-panel" data-hover-bg="<?php echo esc_attr( ( ! empty( $settings['launcher_hover_enabled'] ) && ! empty( $settings['launcher_hover_color'] ) ) ? sanitize_hex_color( $settings['launcher_hover_color'] ) : ( sanitize_hex_color( $settings['launcher_color'] ) ? sanitize_hex_color( $settings['launcher_color'] ) : sanitize_hex_color( $settings['accent_color'] ) ) ); ?>" data-hover-ink="<?php echo esc_attr( sanitize_hex_color( $settings['launcher_icon_hover_color'] ) ? sanitize_hex_color( $settings['launcher_icon_hover_color'] ) : sanitize_hex_color( $settings['launcher_icon_color'] ) ); ?>" data-hover-custom="<?php echo ( ! empty( $settings['launcher_hover_enabled'] ) && ! empty( $settings['launcher_hover_color'] ) ) ? '1' : '0'; ?>">
 				<span class="wplc-icon-open" aria-hidden="true">
 					<?php echo self::icon( $settings['launcher_icon'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static, trusted SVG. ?>
 				</span>
