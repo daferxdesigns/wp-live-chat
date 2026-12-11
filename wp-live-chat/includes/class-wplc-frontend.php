@@ -116,6 +116,10 @@ class WPLC_Frontend {
 			wp_add_inline_style( 'wplc-widget', '.wplc{--wplc-launcher-ink:' . $icon_color . ';}' );
 		}
 
+		if ( isset( $settings['launcher_shape'] ) && 'rounded' === $settings['launcher_shape'] ) {
+			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher{border-radius:18px;}' );
+		}
+
 		$availability = self::availability( $settings );
 
 		wp_localize_script(
@@ -171,20 +175,26 @@ class WPLC_Frontend {
 	/**
 	 * Launcher icon markup.
 	 *
-	 * @param string $name chat|headset|question|dots.
+	 * @param string $name Icon key from WPLC_DB::launcher_icons().
+	 * @param int    $size Pixel size of the icon.
 	 * @return string
 	 */
-	private static function icon( $name ) {
+	public static function icon( $name, $size = 26 ) {
 		$paths = array(
 			'chat'     => '<path d="M4 5h16a2 2 0 012 2v9a2 2 0 01-2 2H9l-5 4V7a2 2 0 012-2z" fill="currentColor"/>',
 			'headset'  => '<path d="M4 14v-2a8 8 0 0116 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="2" y="13" width="4.5" height="7" rx="2" fill="currentColor"/><rect x="17.5" y="13" width="4.5" height="7" rx="2" fill="currentColor"/>',
 			'question' => '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.4 9.4a2.7 2.7 0 114.6 1.8c-.7.7-1.9 1-2 2.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16.6" r="1.2" fill="currentColor"/>',
 			'dots'     => '<path d="M4 5h16a2 2 0 012 2v9a2 2 0 01-2 2H9l-5 4V7a2 2 0 012-2z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="8.8" cy="11.6" r="1.3" fill="currentColor"/><circle cx="12.6" cy="11.6" r="1.3" fill="currentColor"/><circle cx="16.4" cy="11.6" r="1.3" fill="currentColor"/>',
+			'envelope' => '<rect x="3" y="5.5" width="18" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.8 7l8.2 5.6L20.2 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+			'phone'    => '<path d="M6.5 3h2.4l1.7 4.1-2 1.4a12.4 12.4 0 006.4 6.4l1.4-2L20.5 15v2.4A2.6 2.6 0 0117.9 20 14.9 14.9 0 014 6.6 2.6 2.6 0 016.5 3z" fill="currentColor"/>',
+			'sparkle'  => '<path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z" fill="currentColor"/><path d="M17.6 14.4l.9 2.2 2.2.9-2.2.9-.9 2.2-.9-2.2-2.2-.9 2.2-.9z" fill="currentColor"/>',
+			'heart'    => '<path d="M12 20.3l-1.4-1.3C5.6 14.7 2 11.4 2 7.9A4.4 4.4 0 016.4 3.5c1.7 0 3.3.8 4.3 2.1a5.4 5.4 0 014.3-2.1A4.4 4.4 0 0119.4 7.9c0 3.5-3.6 6.8-8.6 11.1z" fill="currentColor"/>',
 		);
 
 		$path = isset( $paths[ $name ] ) ? $paths[ $name ] : $paths['chat'];
+		$size = max( 12, min( 64, (int) $size ) );
 
-		return '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">' . $path . '</svg>';
+		return '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" aria-hidden="true" focusable="false">' . $path . '</svg>';
 	}
 
 	/**

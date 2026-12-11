@@ -283,9 +283,11 @@ class WPLC_Admin {
 		$icon_color                    = isset( $input['launcher_icon_color'] ) ? sanitize_hex_color( $input['launcher_icon_color'] ) : '';
 		$output['launcher_icon_color'] = $icon_color ? $icon_color : '#ffffff';
 
-		$output['launcher_icon'] = isset( $input['launcher_icon'] ) && in_array( $input['launcher_icon'], array( 'chat', 'headset', 'question', 'dots' ), true )
-			? $input['launcher_icon']
+		$output['launcher_icon'] = isset( $input['launcher_icon'] ) && array_key_exists( (string) $input['launcher_icon'], WPLC_DB::launcher_icons() )
+			? (string) $input['launcher_icon']
 			: 'chat';
+
+		$output['launcher_shape'] = ( isset( $input['launcher_shape'] ) && 'rounded' === $input['launcher_shape'] ) ? 'rounded' : 'circle';
 
 		$output['hours_enabled'] = empty( $input['hours_enabled'] ) ? 0 : 1;
 		$output['hours']         = WPLC_DB::normalize_hours( isset( $input['hours'] ) ? $input['hours'] : array() );
@@ -296,8 +298,13 @@ class WPLC_Admin {
 
 		$output['quick_replies'] = implode( "\n", array_slice( $lines, 0, 30 ) );
 
-				$output['admin_sound']   = empty( $input['admin_sound'] ) ? 0 : 1;
-		$output['email_admin_on_new_chat'] = empty( $input['email_admin_on_new_chat'] ) ? 0 : 1;
+		$output['admin_sound'] = empty( $input['admin_sound'] ) ? 0 : 1;
+		$output['email_admin_on_new_chat']    = empty( $input['email_admin_on_new_chat'] ) ? 0 : 1;
+		$output['email_admin_on_new_message'] = empty( $input['email_admin_on_new_message'] ) ? 0 : 1;
+
+		$notify = isset( $input['notify_email'] ) ? sanitize_email( (string) $input['notify_email'] ) : '';
+		$output['notify_email'] = is_email( $notify ) ? $notify : '';
+
 		$output['rating_enabled'] = empty( $input['rating_enabled'] ) ? 0 : 1;
 
 		return $output;
@@ -410,381 +417,585 @@ class WPLC_Admin {
 		}
 
 		$settings = WPLC_DB::get_settings();
+		$icons    = WPLC_DB::launcher_icons();
+
+		$toggle = function ( $key, $label, $checked ) {
+			printf(
+				'<label class="wplc-toggle"><input type="hidden" name="wplc_settings[%1$s]" value="0"><input type="checkbox" name="wplc_settings[%1$s]" value="1" %2$s><span class="wplc-toggle-ui" aria-hidden="true"></span><span class="wplc-toggle-text">%3$s</span></label>',
+				esc_attr( $key ),
+				checked( 1, $checked, false ),
+				esc_html( $label )
+			);
+		};
 		?>
-		<div class="wrap">
-			<h1><?php esc_html_e( 'Live Chat settings', 'wp-live-chat' ); ?></h1>
+		<div class="wrap wplc-settings">
+			<div class="wplc-settings-head">
+				<div>
+					<h1 class="wplc-admin-title"><?php esc_html_e( 'Live Chat settings', 'wp-live-chat' ); ?></h1>
+					<p class="wplc-settings-sub"><?php esc_html_e( 'Shape the chat window, decide who can start a chat, and choose who gets the alerts.', 'wp-live-chat' ); ?></p>
+				</div>
+				<div class="wplc-settings-actions">
+					<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=wplc-chats' ) ); ?>"><?php esc_html_e( 'Open conversations', 'wp-live-chat' ); ?></a>
+					<button type="submit" form="wplc-settings-form" class="button button-primary"><?php esc_html_e( 'Save changes', 'wp-live-chat' ); ?></button>
+				</div>
+			</div>
 
-			<?php self::license_box(); ?>
+			<div class="wplc-settings-grid">
+				<aside class="wplc-settings-side">
+					<nav class="wplc-settings-nav" aria-label="<?php esc_attr_e( 'Settings sections', 'wp-live-chat' ); ?>">
+						<a href="#wplc-general"><?php esc_html_e( 'General', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-appearance"><?php esc_html_e( 'Appearance', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-visibility"><?php esc_html_e( 'Where to show', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-before-chat"><?php esc_html_e( 'Before the chat', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-hours"><?php esc_html_e( 'Hours and auto-replies', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-alerts"><?php esc_html_e( 'Alerts', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-agents"><?php esc_html_e( 'Agents', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-license"><?php esc_html_e( 'License', 'wp-live-chat' ); ?></a>
+					</nav>
+					<div id="wplc-license"><?php self::license_box(); ?></div>
+				</aside>
 
-			<form action="options.php" method="post">
-				<?php settings_fields( 'wplc_settings_group' ); ?>
+				<form id="wplc-settings-form" class="wplc-settings-main" action="options.php" method="post">
+					<?php settings_fields( 'wplc_settings_group' ); ?>
 
-				<table class="form-table" role="presentation">
-					<tr class="wplc-section">
-						<th colspan="2"><h2><?php esc_html_e( 'General', 'wp-live-chat' ); ?></h2></th>
-					</tr>
+					<section class="wplc-card" id="wplc-general">
+						<header class="wplc-card-head">
+							<h2><?php esc_html_e( 'General', 'wp-live-chat' ); ?></h2>
+							<p><?php esc_html_e( 'Switch the chat on and write the words visitors see first.', 'wp-live-chat' ); ?></p>
+						</header>
 
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Widget', 'wp-live-chat' ); ?></th>
-						<td>
-							<label>
-								<input type="hidden" name="wplc_settings[enabled]" value="0">
-								<input type="checkbox" name="wplc_settings[enabled]" value="1" <?php checked( 1, $settings['enabled'] ); ?>>
-								<?php esc_html_e( 'Show the chat widget on the site', 'wp-live-chat' ); ?>
-							</label>
-						</td>
-					</tr>
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Chat widget', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'When it is off, no visitor sees the chat.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<?php $toggle( 'enabled', __( 'Show the chat on this site', 'wp-live-chat' ), $settings['enabled'] ); ?>
+							</div>
+						</div>
 
-					<tr>
-						<th scope="row"><label for="wplc-widget-title"><?php esc_html_e( 'Widget title', 'wp-live-chat' ); ?></label></th>
-						<td>
-							<input type="text" id="wplc-widget-title" class="regular-text" name="wplc_settings[widget_title]" value="<?php echo esc_attr( $settings['widget_title'] ); ?>" maxlength="80">
-							<p class="description"><?php esc_html_e( 'Shown in the widget header.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-widget-title"><?php esc_html_e( 'Chat name', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Shown at the top of the chat window.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<input type="text" id="wplc-widget-title" class="regular-text" name="wplc_settings[widget_title]" value="<?php echo esc_attr( $settings['widget_title'] ); ?>" maxlength="80" data-prev-title>
+							</div>
+						</div>
 
-					<tr>
-						<th scope="row"><label for="wplc-greeting"><?php esc_html_e( 'Greeting message', 'wp-live-chat' ); ?></label></th>
-						<td>
-							<textarea id="wplc-greeting" class="large-text" rows="3" name="wplc_settings[greeting]"><?php echo esc_textarea( $settings['greeting'] ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'Automatically sent when a visitor starts a new conversation. Leave empty for no greeting.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-greeting"><?php esc_html_e( 'Greeting', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Sent automatically when a visitor starts a chat. Leave it empty for none.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<textarea id="wplc-greeting" class="large-text" rows="2" name="wplc_settings[greeting]" data-prev-greeting><?php echo esc_textarea( $settings['greeting'] ); ?></textarea>
+							</div>
+						</div>
 
-					<tr>
-						<th scope="row"><label for="wplc-away"><?php esc_html_e( 'Away message', 'wp-live-chat' ); ?></label></th>
-						<td>
-							<textarea id="wplc-away" class="large-text" rows="3" name="wplc_settings[away_message]"><?php echo esc_textarea( $settings['away_message'] ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'Shown in the widget while no agent has the Conversations screen open. Leave it empty to show only the status.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-away"><?php esc_html_e( 'Away notice', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Shown at the top of the chat while no agent is online.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<textarea id="wplc-away" class="large-text" rows="2" name="wplc_settings[away_message]"><?php echo esc_textarea( $settings['away_message'] ); ?></textarea>
+							</div>
+						</div>
+					</section>
 
-					<tr class="wplc-section">
-						<th colspan="2"><h2><?php esc_html_e( 'Where to show', 'wp-live-chat' ); ?></h2></th>
-					</tr>
+					<section class="wplc-card" id="wplc-appearance">
+						<header class="wplc-card-head">
+							<h2><?php esc_html_e( 'Appearance', 'wp-live-chat' ); ?></h2>
+							<p><?php esc_html_e( 'Pick the colours, the icon and the shape of the chat button.', 'wp-live-chat' ); ?></p>
+						</header>
 
-					<tr>
-						<th scope="row"><label for="wplc-display-mode"><?php esc_html_e( 'Show the chat on', 'wp-live-chat' ); ?></label></th>
-						<td>
-							<select id="wplc-display-mode" name="wplc_settings[display_mode]">
-								<option value="all" <?php selected( 'all', $settings['display_mode'] ); ?>><?php esc_html_e( 'All pages', 'wp-live-chat' ); ?></option>
-								<option value="only" <?php selected( 'only', $settings['display_mode'] ); ?>><?php esc_html_e( 'Only these pages', 'wp-live-chat' ); ?></option>
-								<option value="except" <?php selected( 'except', $settings['display_mode'] ); ?>><?php esc_html_e( 'All pages except these', 'wp-live-chat' ); ?></option>
-							</select>
-							<p class="description"><?php esc_html_e( 'Hide the chatbox everywhere by unchecking “Show the chat widget on the site” above, or limit it to specific pages here.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+						<div class="wplc-preview" id="wplc-preview">
+							<div class="wplc-preview-stage">
+								<div class="wplc-preview-window">
+									<div class="wplc-preview-head">
+										<span class="wplc-preview-avatar" data-prev-avatar>H</span>
+										<div class="wplc-preview-head-text">
+											<strong data-prev-title-out><?php echo esc_html( $settings['widget_title'] ); ?></strong>
+											<span class="wplc-preview-status"><span class="wplc-dot" aria-hidden="true"></span><?php esc_html_e( 'Online now', 'wp-live-chat' ); ?></span>
+										</div>
+									</div>
+									<div class="wplc-preview-body">
+										<span class="wplc-preview-bubble" data-prev-greeting-out><?php echo esc_html( $settings['greeting'] ); ?></span>
+									</div>
+								</div>
+								<span class="wplc-preview-launcher" data-prev-launcher>
+									<span class="wplc-preview-icon" data-prev-icon>
+										<?php echo WPLC_Frontend::icon( $settings['launcher_icon'], 24 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static, trusted SVG. ?>
+									</span>
+								</span>
+							</div>
+							<p class="wplc-preview-note"><?php esc_html_e( 'Preview. The live button sits in the corner of the page.', 'wp-live-chat' ); ?></p>
+						</div>
 
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Pages', 'wp-live-chat' ); ?></th>
-						<td>
-							<input type="search" id="wplc-page-search" class="regular-text" placeholder="<?php esc_attr_e( 'Search pages…', 'wp-live-chat' ); ?>" autocomplete="off" style="margin-bottom:8px;">
-							<fieldset class="wplc-pages">
-								<?php foreach ( get_pages( array( 'post_status' => 'publish' ) ) as $wplc_page ) : ?>
-									<label class="wplc-check">
-										<input type="checkbox" name="wplc_settings[display_pages][]" value="<?php echo (int) $wplc_page->ID; ?>" <?php checked( in_array( (int) $wplc_page->ID, (array) $settings['display_pages'], true ) ); ?>>
-										<?php echo esc_html( $wplc_page->post_title ); ?>
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-accent"><?php esc_html_e( 'Accent colour', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Header, visitor bubbles and buttons inside the chat.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<input type="color" id="wplc-accent" name="wplc_settings[accent_color]" value="<?php echo esc_attr( $settings['accent_color'] ); ?>" data-prev-accent>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-launcher-color"><?php esc_html_e( 'Button colour', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'The chat button in the corner of the site.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<input type="color" id="wplc-launcher-color" name="wplc_settings[launcher_color]" value="<?php echo esc_attr( $settings['launcher_color'] ); ?>" data-prev-launcher-color>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-launcher-icon-color"><?php esc_html_e( 'Icon colour', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Colour of the icon on the chat button.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<input type="color" id="wplc-launcher-icon-color" name="wplc_settings[launcher_icon_color]" value="<?php echo esc_attr( $settings['launcher_icon_color'] ); ?>" data-prev-ink>
+							</div>
+						</div>
+
+						<div class="wplc-field is-stacked">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Icon', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Choose the picture on the chat button.', 'wp-live-chat' ); ?></p>
+							</div>
+							<fieldset class="wplc-icon-grid">
+								<legend class="screen-reader-text"><?php esc_html_e( 'Chat button icon', 'wp-live-chat' ); ?></legend>
+								<?php foreach ( $icons as $icon_key => $icon_label ) : ?>
+									<label class="wplc-icon-option">
+										<input type="radio" name="wplc_settings[launcher_icon]" value="<?php echo esc_attr( $icon_key ); ?>" <?php checked( $settings['launcher_icon'], $icon_key ); ?> data-prev-icon-input>
+										<span class="wplc-icon-tile">
+											<?php echo WPLC_Frontend::icon( $icon_key, 22 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static, trusted SVG. ?>
+										</span>
+										<span class="wplc-icon-name"><?php echo esc_html( $icon_label ); ?></span>
 									</label>
 								<?php endforeach; ?>
 							</fieldset>
-							<p class="description"><?php esc_html_e( 'Used when “Only these pages” or “All pages except these” is chosen.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+						</div>
 
-					<tr class="wplc-section">
-						<th colspan="2"><h2><?php esc_html_e( 'Appearance', 'wp-live-chat' ); ?></h2></th>
-					</tr>
-
-					<tr>
-						<th scope="row"><label for="wplc-accent"><?php esc_html_e( 'Accent colour', 'wp-live-chat' ); ?></label></th>
-						<td>
-							<input type="color" id="wplc-accent" name="wplc_settings[accent_color]" value="<?php echo esc_attr( $settings['accent_color'] ); ?>">
-							<p class="description"><?php esc_html_e( 'Header, message bubbles and buttons inside the chat window.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
-
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Chat button', 'wp-live-chat' ); ?></th>
-						<td>
-							<p class="wplc-field-row">
-								<label for="wplc-launcher-color"><?php esc_html_e( 'Button colour', 'wp-live-chat' ); ?></label>
-								<input type="color" id="wplc-launcher-color" name="wplc_settings[launcher_color]" value="<?php echo esc_attr( $settings['launcher_color'] ); ?>">
-							</p>
-
-							<p class="wplc-field-row">
-								<label for="wplc-launcher-icon-color"><?php esc_html_e( 'Icon colour', 'wp-live-chat' ); ?></label>
-								<input type="color" id="wplc-launcher-icon-color" name="wplc_settings[launcher_icon_color]" value="<?php echo esc_attr( $settings['launcher_icon_color'] ); ?>">
-							</p>
-
-							<fieldset class="wplc-icons">
-								<legend><?php esc_html_e( 'Button icon', 'wp-live-chat' ); ?></legend>
-								<?php
-								$wplc_icons = array(
-									'chat'     => __( 'Chat bubble', 'wp-live-chat' ),
-									'headset'  => __( 'Headset', 'wp-live-chat' ),
-									'question' => __( 'Question mark', 'wp-live-chat' ),
-									'dots'     => __( 'Bubble with dots', 'wp-live-chat' ),
-								);
-
-								foreach ( $wplc_icons as $wplc_icon => $wplc_icon_label ) :
-									?>
-									<label class="wplc-icon-choice">
-										<input type="radio" name="wplc_settings[launcher_icon]" value="<?php echo esc_attr( $wplc_icon ); ?>" <?php checked( $settings['launcher_icon'], $wplc_icon ); ?>>
-										<?php echo esc_html( $wplc_icon_label ); ?>
-									</label>
-								<?php endforeach; ?>
-							</fieldset>
-
-							<p class="description"><?php esc_html_e( 'The round button in the corner of every page.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
-
-					<tr>
-						<th scope="row"><label for="wplc-position"><?php esc_html_e( 'Launcher position', 'wp-live-chat' ); ?></label></th>
-						<td>
-							<select id="wplc-position" name="wplc_settings[position]">
-								<option value="right" <?php selected( 'right', $settings['position'] ); ?>><?php esc_html_e( 'Bottom right', 'wp-live-chat' ); ?></option>
-								<option value="left" <?php selected( 'left', $settings['position'] ); ?>><?php esc_html_e( 'Bottom left', 'wp-live-chat' ); ?></option>
-							</select>
-						</td>
-					</tr>
-
-					<tr class="wplc-section">
-						<th colspan="2"><h2><?php esc_html_e( 'Before the chat starts', 'wp-live-chat' ); ?></h2></th>
-					</tr>
-
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Pre-chat form', 'wp-live-chat' ); ?></th>
-						<td>
-							<label>
-								<input type="hidden" name="wplc_settings[show_contact_form]" value="0">
-								<input type="checkbox" name="wplc_settings[show_contact_form]" value="1" <?php checked( 1, $settings['show_contact_form'] ); ?>>
-								<?php esc_html_e( 'Ask visitors for their details before the chat starts', 'wp-live-chat' ); ?>
-							</label>
-							<p class="description"><?php esc_html_e( 'Switch this off for a one-click chat: visitors start as “Guest” with no details collected.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
-
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Required fields', 'wp-live-chat' ); ?></th>
-						<td>
-							<fieldset>
-								<legend class="screen-reader-text"><?php esc_html_e( 'Fields a visitor must fill in before chatting', 'wp-live-chat' ); ?></legend>
-								<label class="wplc-check">
-									<input type="hidden" name="wplc_settings[require_name]" value="0">
-									<input type="checkbox" name="wplc_settings[require_name]" value="1" <?php checked( 1, $settings['require_name'] ); ?>>
-									<?php esc_html_e( 'First name', 'wp-live-chat' ); ?>
+						<div class="wplc-field is-stacked">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Shape', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Round, or a rounded square.', 'wp-live-chat' ); ?></p>
+							</div>
+							<fieldset class="wplc-shape-grid">
+								<legend class="screen-reader-text"><?php esc_html_e( 'Chat button shape', 'wp-live-chat' ); ?></legend>
+								<label class="wplc-shape-option">
+									<input type="radio" name="wplc_settings[launcher_shape]" value="circle" <?php checked( $settings['launcher_shape'], 'circle' ); ?> data-prev-shape>
+									<span class="wplc-shape-tile is-circle" aria-hidden="true"></span>
+									<span><?php esc_html_e( 'Circle', 'wp-live-chat' ); ?></span>
 								</label>
-								<label class="wplc-check">
-									<input type="hidden" name="wplc_settings[require_last_name]" value="0">
-									<input type="checkbox" name="wplc_settings[require_last_name]" value="1" <?php checked( 1, $settings['require_last_name'] ); ?>>
-									<?php esc_html_e( 'Last name', 'wp-live-chat' ); ?>
-								</label>
-								<label class="wplc-check">
-									<input type="hidden" name="wplc_settings[require_email]" value="0">
-									<input type="checkbox" name="wplc_settings[require_email]" value="1" <?php checked( 1, $settings['require_email'] ); ?>>
-									<?php esc_html_e( 'Email address', 'wp-live-chat' ); ?>
-								</label>
-								<label class="wplc-check">
-									<input type="hidden" name="wplc_settings[require_phone]" value="0">
-									<input type="checkbox" name="wplc_settings[require_phone]" value="1" <?php checked( 1, $settings['require_phone'] ); ?>>
-									<?php esc_html_e( 'Contact number', 'wp-live-chat' ); ?>
+								<label class="wplc-shape-option">
+									<input type="radio" name="wplc_settings[launcher_shape]" value="rounded" <?php checked( $settings['launcher_shape'], 'rounded' ); ?> data-prev-shape>
+									<span class="wplc-shape-tile is-rounded" aria-hidden="true"></span>
+									<span><?php esc_html_e( 'Rounded square', 'wp-live-chat' ); ?></span>
 								</label>
 							</fieldset>
-							<p class="description"><?php esc_html_e( 'Checked fields must be filled in before a conversation starts. Unticked fields still appear on the form, but visitors can leave them empty.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+						</div>
 
-					<tr>
-						<th scope="row"><label for="wplc-contact-intro"><?php esc_html_e( 'Form introduction', 'wp-live-chat' ); ?></label></th>
-						<td>
-							<textarea id="wplc-contact-intro" class="large-text" rows="2" name="wplc_settings[contact_intro]"><?php echo esc_textarea( $settings['contact_intro'] ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'Shown above the fields on the pre-chat form.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-position"><?php esc_html_e( 'Position', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Which corner holds the chat button.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<select id="wplc-position" name="wplc_settings[position]">
+									<option value="right" <?php selected( 'right', $settings['position'] ); ?>><?php esc_html_e( 'Bottom right', 'wp-live-chat' ); ?></option>
+									<option value="left" <?php selected( 'left', $settings['position'] ); ?>><?php esc_html_e( 'Bottom left', 'wp-live-chat' ); ?></option>
+								</select>
+							</div>
+						</div>
+					</section>
 
-					<tr>
-						<th scope="row"><label for="wplc-poll"><?php esc_html_e( 'Refresh interval', 'wp-live-chat' ); ?></label></th>
-						<td>
-							<input type="number" id="wplc-poll" min="2" max="30" step="1" name="wplc_settings[poll_interval]" value="<?php echo esc_attr( $settings['poll_interval'] ); ?>">
-							<?php esc_html_e( 'seconds', 'wp-live-chat' ); ?>
-							<p class="description"><?php esc_html_e( 'How often open chats check for new messages. Lower values feel faster but add server load.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+					<section class="wplc-card" id="wplc-visibility">
+						<header class="wplc-card-head">
+							<h2><?php esc_html_e( 'Where to show', 'wp-live-chat' ); ?></h2>
+							<p><?php esc_html_e( 'Keep the chat on every page, or only where it helps.', 'wp-live-chat' ); ?></p>
+						</header>
 
-					<tr class="wplc-section">
-						<th colspan="2"><h2><?php esc_html_e( 'Business hours and auto-replies', 'wp-live-chat' ); ?></h2></th>
-					</tr>
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-display-mode"><?php esc_html_e( 'Show the chat on', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Pick a rule, then tick the pages below.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<select id="wplc-display-mode" name="wplc_settings[display_mode]">
+									<option value="all" <?php selected( 'all', $settings['display_mode'] ); ?>><?php esc_html_e( 'All pages', 'wp-live-chat' ); ?></option>
+									<option value="only" <?php selected( 'only', $settings['display_mode'] ); ?>><?php esc_html_e( 'Only these pages', 'wp-live-chat' ); ?></option>
+									<option value="except" <?php selected( 'except', $settings['display_mode'] ); ?>><?php esc_html_e( 'All pages except these', 'wp-live-chat' ); ?></option>
+								</select>
+							</div>
+						</div>
 
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Business hours', 'wp-live-chat' ); ?></th>
-						<td>
-							<label>
-								<input type="hidden" name="wplc_settings[hours_enabled]" value="0">
-								<input type="checkbox" name="wplc_settings[hours_enabled]" value="1" <?php checked( 1, $settings['hours_enabled'] ); ?>>
-								<?php esc_html_e( 'Only accept chats during business hours', 'wp-live-chat' ); ?>
-							</label>
-							<p class="description"><?php esc_html_e( 'Outside these hours the widget shows the closed message instead of “Online now”, and the offline auto-reply goes out to anyone who starts a chat.', 'wp-live-chat' ); ?></p>
-
-							<table class="wplc-hours widefat" role="presentation">
-								<tbody>
-									<?php foreach ( WPLC_Hours::day_labels() as $wplc_day_key => $wplc_day_label ) : ?>
-										<?php $wplc_day = $settings['hours'][ $wplc_day_key ]; ?>
-										<tr>
-											<th scope="row"><?php echo esc_html( $wplc_day_label ); ?></th>
-											<td>
-												<label class="wplc-hours-closed">
-													<input type="hidden" name="wplc_settings[hours][<?php echo esc_attr( $wplc_day_key ); ?>][closed]" value="0">
-													<input type="checkbox" name="wplc_settings[hours][<?php echo esc_attr( $wplc_day_key ); ?>][closed]" value="1" <?php checked( 1, $wplc_day['closed'] ); ?>>
-													<?php esc_html_e( 'Closed', 'wp-live-chat' ); ?>
-												</label>
-											</td>
-											<td>
-												<label>
-													<span class="screen-reader-text"><?php echo esc_html( sprintf( /* translators: %s: day name */ __( '%s opens at', 'wp-live-chat' ), $wplc_day_label ) ); ?></span>
-													<input type="time" name="wplc_settings[hours][<?php echo esc_attr( $wplc_day_key ); ?>][open]" value="<?php echo esc_attr( $wplc_day['open'] ); ?>">
-												</label>
-												<span class="wplc-hours-dash">–</span>
-												<label>
-													<span class="screen-reader-text"><?php echo esc_html( sprintf( /* translators: %s: day name */ __( '%s closes at', 'wp-live-chat' ), $wplc_day_label ) ); ?></span>
-													<input type="time" name="wplc_settings[hours][<?php echo esc_attr( $wplc_day_key ); ?>][close]" value="<?php echo esc_attr( $wplc_day['close'] ); ?>">
-												</label>
-											</td>
-										</tr>
+						<div class="wplc-field is-stacked">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Pages', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Used by the “only these” and “except these” rules.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<input type="search" id="wplc-page-search" class="regular-text" placeholder="<?php esc_attr_e( 'Search pages…', 'wp-live-chat' ); ?>" autocomplete="off">
+								<fieldset class="wplc-pages">
+									<legend class="screen-reader-text"><?php esc_html_e( 'Pages', 'wp-live-chat' ); ?></legend>
+									<?php foreach ( get_pages( array( 'post_status' => 'publish' ) ) as $wplc_page ) : ?>
+										<label class="wplc-check">
+											<input type="checkbox" name="wplc_settings[display_pages][]" value="<?php echo (int) $wplc_page->ID; ?>" <?php checked( in_array( (int) $wplc_page->ID, (array) $settings['display_pages'], true ) ); ?>>
+											<?php echo esc_html( $wplc_page->post_title ); ?>
+										</label>
 									<?php endforeach; ?>
-								</tbody>
-							</table>
+								</fieldset>
+							</div>
+						</div>
+					</section>
 
-							<p class="description"><?php echo esc_html( sprintf( /* translators: %s: timezone */ __( 'Times use the site timezone (%s). Set a close time earlier than the open time for a window that runs past midnight.', 'wp-live-chat' ), wp_timezone_string() ) ); ?></p>
-						</td>
-					</tr>
+					<section class="wplc-card" id="wplc-before-chat">
+						<header class="wplc-card-head">
+							<h2><?php esc_html_e( 'Before the chat', 'wp-live-chat' ); ?></h2>
+							<p><?php esc_html_e( 'Choose what a visitor tells you before the conversation starts.', 'wp-live-chat' ); ?></p>
+						</header>
 
-					<tr>
-						<th scope="row"><label for="wplc-closed-message"><?php esc_html_e( 'Closed message', 'wp-live-chat' ); ?></label></th>
-						<td>
-							<textarea id="wplc-closed-message" class="large-text" rows="2" name="wplc_settings[closed_message]"><?php echo esc_textarea( $settings['closed_message'] ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'Shown in the widget outside business hours. The next opening time is added automatically.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Contact form', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Off means a one-click chat: the visitor starts as a guest.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<?php $toggle( 'show_contact_form', __( 'Ask for details before the chat starts', 'wp-live-chat' ), $settings['show_contact_form'] ); ?>
+							</div>
+						</div>
 
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Outside business hours', 'wp-live-chat' ); ?></th>
-						<td>
-							<label>
-								<input type="hidden" name="wplc_settings[offline_reply_enabled]" value="0">
-								<input type="checkbox" name="wplc_settings[offline_reply_enabled]" value="1" <?php checked( 1, $settings['offline_reply_enabled'] ); ?>>
-								<?php esc_html_e( 'Send an automatic reply outside business hours', 'wp-live-chat' ); ?>
-							</label>
-							<p>
+						<div class="wplc-field is-stacked">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Required fields', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Ticked fields must be filled in. The others stay optional.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<div class="wplc-toggle-row">
+									<?php
+									$toggle( 'require_name', __( 'First name', 'wp-live-chat' ), $settings['require_name'] );
+									$toggle( 'require_last_name', __( 'Last name', 'wp-live-chat' ), $settings['require_last_name'] );
+									$toggle( 'require_email', __( 'Email address', 'wp-live-chat' ), $settings['require_email'] );
+									$toggle( 'require_phone', __( 'Contact number', 'wp-live-chat' ), $settings['require_phone'] );
+									?>
+								</div>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-contact-intro"><?php esc_html_e( 'Form introduction', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'A short line above the fields.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<textarea id="wplc-contact-intro" class="large-text" rows="2" name="wplc_settings[contact_intro]"><?php echo esc_textarea( $settings['contact_intro'] ); ?></textarea>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-poll"><?php esc_html_e( 'Refresh interval', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'How often an open chat looks for new messages. Lower is faster and uses more server time.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<input type="number" id="wplc-poll" class="small-text" min="2" max="30" step="1" name="wplc_settings[poll_interval]" value="<?php echo esc_attr( $settings['poll_interval'] ); ?>">
+								<span class="wplc-inline-note"><?php esc_html_e( 'seconds', 'wp-live-chat' ); ?></span>
+							</div>
+						</div>
+					</section>
+
+					<section class="wplc-card" id="wplc-hours">
+						<header class="wplc-card-head">
+							<h2><?php esc_html_e( 'Hours and auto-replies', 'wp-live-chat' ); ?></h2>
+							<p><?php esc_html_e( 'Set your opening hours and the replies that go out when nobody can answer.', 'wp-live-chat' ); ?></p>
+						</header>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Business hours', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Outside these hours the chat shows the closed message.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<?php $toggle( 'hours_enabled', __( 'Only take chats during business hours', 'wp-live-chat' ), $settings['hours_enabled'] ); ?>
+							</div>
+						</div>
+
+						<div class="wplc-field is-stacked">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Weekly schedule', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help">
+									<?php
+									printf(
+										/* translators: %s: timezone name */
+										esc_html__( 'Times use the site timezone (%s). A close time earlier than the open time runs past midnight.', 'wp-live-chat' ),
+										esc_html( wp_timezone_string() )
+									);
+									?>
+								</p>
+							</div>
+							<div class="wplc-field-control">
+								<table class="wplc-hours">
+									<tbody>
+										<?php foreach ( WPLC_Hours::day_labels() as $wplc_day_key => $wplc_day_label ) : ?>
+											<?php $wplc_day = $settings['hours'][ $wplc_day_key ]; ?>
+											<tr>
+												<th scope="row"><?php echo esc_html( $wplc_day_label ); ?></th>
+												<td>
+													<label class="wplc-hours-closed">
+														<input type="hidden" name="wplc_settings[hours][<?php echo esc_attr( $wplc_day_key ); ?>][closed]" value="0">
+														<input type="checkbox" name="wplc_settings[hours][<?php echo esc_attr( $wplc_day_key ); ?>][closed]" value="1" <?php checked( 1, $wplc_day['closed'] ); ?>>
+														<?php esc_html_e( 'Closed', 'wp-live-chat' ); ?>
+													</label>
+												</td>
+												<td>
+													<label>
+														<span class="screen-reader-text"><?php echo esc_html( sprintf( /* translators: %s: day name */ __( '%s opens at', 'wp-live-chat' ), $wplc_day_label ) ); ?></span>
+														<input type="time" name="wplc_settings[hours][<?php echo esc_attr( $wplc_day_key ); ?>][open]" value="<?php echo esc_attr( $wplc_day['open'] ); ?>">
+													</label>
+													<span class="wplc-hours-dash">–</span>
+													<label>
+														<span class="screen-reader-text"><?php echo esc_html( sprintf( /* translators: %s: day name */ __( '%s closes at', 'wp-live-chat' ), $wplc_day_label ) ); ?></span>
+														<input type="time" name="wplc_settings[hours][<?php echo esc_attr( $wplc_day_key ); ?>][close]" value="<?php echo esc_attr( $wplc_day['close'] ); ?>">
+													</label>
+												</td>
+											</tr>
+										<?php endforeach; ?>
+									</tbody>
+								</table>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-closed-message"><?php esc_html_e( 'Closed message', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Shown outside business hours. The next opening time is added for you.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<textarea id="wplc-closed-message" class="large-text" rows="2" name="wplc_settings[closed_message]"><?php echo esc_textarea( $settings['closed_message'] ); ?></textarea>
+							</div>
+						</div>
+
+						<div class="wplc-field is-stacked">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Outside business hours', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Sent right after the greeting when someone writes while you are closed.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<?php $toggle( 'offline_reply_enabled', __( 'Send an out-of-hours reply', 'wp-live-chat' ), $settings['offline_reply_enabled'] ); ?>
 								<label class="screen-reader-text" for="wplc-offline-reply"><?php esc_html_e( 'Out-of-hours auto-reply', 'wp-live-chat' ); ?></label>
 								<textarea id="wplc-offline-reply" class="large-text" rows="3" name="wplc_settings[offline_reply]"><?php echo esc_textarea( $settings['offline_reply'] ); ?></textarea>
-							</p>
-							<p class="description"><?php esc_html_e( 'Sent automatically right after the greeting when someone starts a chat outside the opening hours above.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+							</div>
+						</div>
 
-					<tr>
-						<th scope="row"><?php esc_html_e( 'When no agent is online', 'wp-live-chat' ); ?></th>
-						<td>
-							<label>
-								<input type="hidden" name="wplc_settings[away_reply_enabled]" value="0">
-								<input type="checkbox" name="wplc_settings[away_reply_enabled]" value="1" <?php checked( 1, $settings['away_reply_enabled'] ); ?>>
-								<?php esc_html_e( 'Send an automatic reply while every agent is away', 'wp-live-chat' ); ?>
-							</label>
-							<p>
+						<div class="wplc-field is-stacked">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'When no agent is online', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Sent during business hours when nobody has the Conversations screen open.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<?php $toggle( 'away_reply_enabled', __( 'Send an away reply', 'wp-live-chat' ), $settings['away_reply_enabled'] ); ?>
 								<label class="screen-reader-text" for="wplc-away-reply"><?php esc_html_e( 'Away auto-reply', 'wp-live-chat' ); ?></label>
 								<textarea id="wplc-away-reply" class="large-text" rows="3" name="wplc_settings[away_reply]"><?php echo esc_textarea( $settings['away_reply'] ); ?></textarea>
-							</p>
-							<p class="description"><?php esc_html_e( 'Sent during business hours when no one has the Conversations screen open. Leave empty to send nothing.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+							</div>
+						</div>
+					</section>
 
-					<tr class="wplc-section">
-						<th colspan="2"><h2><?php esc_html_e( 'Agent tools', 'wp-live-chat' ); ?></h2></th>
-					</tr>
+					<section class="wplc-card" id="wplc-alerts">
+						<header class="wplc-card-head">
+							<h2><?php esc_html_e( 'Alerts', 'wp-live-chat' ); ?></h2>
+							<p><?php esc_html_e( 'Learn about new chats and messages even when the dashboard is closed.', 'wp-live-chat' ); ?></p>
+						</header>
 
-					<tr>
-						<th scope="row"><label for="wplc-quick-replies"><?php esc_html_e( 'Quick replies', 'wp-live-chat' ); ?></label></th>
-						<td>
-							<textarea id="wplc-quick-replies" class="large-text" rows="4" name="wplc_settings[quick_replies]"><?php echo esc_textarea( $settings['quick_replies'] ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'One canned reply per line (up to 30). Agents click one above the reply box to insert it.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-notify-email"><?php esc_html_e( 'Alert email address', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help">
+									<?php
+									printf(
+										/* translators: %s: administrator email address */
+										esc_html__( 'Where chat alerts go. Leave it empty to use the site administrator address (%s).', 'wp-live-chat' ),
+										esc_html( (string) get_option( 'admin_email' ) )
+									);
+									?>
+								</p>
+							</div>
+							<div class="wplc-field-control">
+								<input type="email" id="wplc-notify-email" class="regular-text" name="wplc_settings[notify_email]" value="<?php echo esc_attr( $settings['notify_email'] ); ?>" placeholder="<?php echo esc_attr( (string) get_option( 'admin_email' ) ); ?>">
+							</div>
+						</div>
 
-					<tr class="wplc-section">
-						<th colspan="2"><h2><?php esc_html_e( 'Alerts and ratings', 'wp-live-chat' ); ?></h2></th>
-					</tr>
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'New chat', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Email the visitor name, email, phone and the page they started from.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<?php $toggle( 'email_admin_on_new_chat', __( 'Email me when a chat starts while no agent is online', 'wp-live-chat' ), $settings['email_admin_on_new_chat'] ); ?>
+							</div>
+						</div>
 
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Agent alerts', 'wp-live-chat' ); ?></th>
-						<td>
-							<label>
-								<input type="hidden" name="wplc_settings[admin_sound]" value="0">
-								<input type="checkbox" name="wplc_settings[admin_sound]" value="1" <?php checked( 1, $settings['admin_sound'] ); ?>>
-								<?php esc_html_e( 'Play a sound when a visitor sends a message', 'wp-live-chat' ); ?>
-							</label>
-							<p class="description"><?php esc_html_e( 'The browser tab title also shows the unread count while the dashboard is open in the background.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'New message', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'One email per conversation every five minutes, so a busy chat does not fill your inbox.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<?php $toggle( 'email_admin_on_new_message', __( 'Email me when a visitor sends a message while no agent is online', 'wp-live-chat' ), $settings['email_admin_on_new_message'] ); ?>
+							</div>
+						</div>
 
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Email alerts', 'wp-live-chat' ); ?></th>
-						<td>
-							<label>
-								<input type="hidden" name="wplc_settings[email_admin_on_new_chat]" value="0">
-								<input type="checkbox" name="wplc_settings[email_admin_on_new_chat]" value="1" <?php checked( 1, $settings['email_admin_on_new_chat'] ); ?>>
-								<?php esc_html_e( 'Email the site administrator when a new chat starts while no agent is online', 'wp-live-chat' ); ?>
-							</label>
-							<p class="description"><?php esc_html_e( 'Sent to the address under Settings → General. Includes the visitor name, email, phone and the page they started from.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Sound', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Play a sound in the dashboard and show the unread count in the tab title.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<?php $toggle( 'admin_sound', __( 'Play a sound for a new visitor message', 'wp-live-chat' ), $settings['admin_sound'] ); ?>
+							</div>
+						</div>
 
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Ratings', 'wp-live-chat' ); ?></th>
-						<td>
-							<label>
-								<input type="hidden" name="wplc_settings[rating_enabled]" value="0">
-								<input type="checkbox" name="wplc_settings[rating_enabled]" value="1" <?php checked( 1, $settings['rating_enabled'] ); ?>>
-								<?php esc_html_e( 'Ask visitors to rate the chat after it is closed', 'wp-live-chat' ); ?>
-							</label>
-							<p class="description"><?php esc_html_e( 'One to five stars, stored on the lead and averaged on the Leads screen.', 'wp-live-chat' ); ?></p>
-						</td>
-					</tr>
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Ratings', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Ask for one to five stars after a chat is closed.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<?php $toggle( 'rating_enabled', __( 'Ask visitors to rate the chat', 'wp-live-chat' ), $settings['rating_enabled'] ); ?>
+							</div>
+						</div>
+					</section>
 
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Uninstall', 'wp-live-chat' ); ?></th>
-						<td>
-							<label>
-								<input type="hidden" name="wplc_settings[delete_data]" value="0">
-								<input type="checkbox" name="wplc_settings[delete_data]" value="1" <?php checked( 1, $settings['delete_data'] ); ?>>
-								<?php esc_html_e( 'Delete all conversations and settings when the plugin is deleted', 'wp-live-chat' ); ?>
-							</label>
-						</td>
-					</tr>
-				</table>
+					<section class="wplc-card" id="wplc-agent-tools">
+						<header class="wplc-card-head">
+							<h2><?php esc_html_e( 'Agent tools', 'wp-live-chat' ); ?></h2>
+							<p><?php esc_html_e( 'Replies your agents can insert with one click.', 'wp-live-chat' ); ?></p>
+						</header>
 
-				<?php submit_button(); ?>
-			</form>
+						<div class="wplc-field is-stacked">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-quick-replies"><?php esc_html_e( 'Quick replies', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'One reply per line, up to 30.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<textarea id="wplc-quick-replies" class="large-text" rows="4" name="wplc_settings[quick_replies]"><?php echo esc_textarea( $settings['quick_replies'] ); ?></textarea>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Remove data on delete', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Delete all conversations and settings when the plugin is deleted.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<?php $toggle( 'delete_data', __( 'Delete everything on uninstall', 'wp-live-chat' ), $settings['delete_data'] ); ?>
+							</div>
+						</div>
+					</section>
+
+					<div class="wplc-settings-save">
+						<?php submit_button( __( 'Save changes', 'wp-live-chat' ), 'primary', 'submit', false ); ?>
+					</div>
+				</form>
+			</div>
+
+			<?php self::render_agents_section(); ?>
 
 			<script>
 			(function () {
-				var input = document.getElementById('wplc-page-search');
-				var fieldset = document.querySelector('.wplc-pages');
+				var preview = document.getElementById('wplc-preview');
 
-				if (!input || !fieldset) {
-					return;
+				if (preview) {
+					var accent = document.getElementById('wplc-accent');
+					var launcherColor = document.getElementById('wplc-launcher-color');
+					var ink = document.getElementById('wplc-launcher-icon-color');
+					var launcher = preview.querySelector('[data-prev-launcher]');
+					var iconSlot = preview.querySelector('[data-prev-icon]');
+					var titleInput = document.querySelector('[data-prev-title]');
+					var greetingInput = document.querySelector('[data-prev-greeting]');
+					var avatar = preview.querySelector('[data-prev-avatar]');
+					var titleOut = preview.querySelector('[data-prev-title-out]');
+					var greetingOut = preview.querySelector('[data-prev-greeting-out]');
+
+					function paint() {
+						if (accent) {
+							preview.style.setProperty('--p-accent', accent.value);
+							if (avatar && titleInput) {
+								avatar.textContent = (titleInput.value || '?').trim().charAt(0).toUpperCase() || '?';
+							}
+						}
+						if (launcherColor) {
+							preview.style.setProperty('--p-launcher', launcherColor.value);
+						}
+						if (ink) {
+							preview.style.setProperty('--p-ink', ink.value);
+						}
+						if (launcher) {
+							var shape = document.querySelector('[data-prev-shape]:checked');
+							launcher.style.borderRadius = shape && 'rounded' === shape.value ? '18px' : '50%';
+						}
+					}
+
+					[accent, launcherColor, ink].forEach(function (input) {
+						if (input) {
+							input.addEventListener('input', paint);
+							input.addEventListener('change', paint);
+						}
+					});
+
+					Array.prototype.forEach.call(document.querySelectorAll('[data-prev-icon-input]'), function (radio) {
+						radio.addEventListener('change', function () {
+							var svg = radio.parentNode.querySelector('.wplc-icon-tile svg');
+							if (svg && iconSlot) {
+								var clone = svg.cloneNode(true);
+								clone.setAttribute('width', '24');
+								clone.setAttribute('height', '24');
+								iconSlot.innerHTML = '';
+								iconSlot.appendChild(clone);
+							}
+						});
+					});
+
+					Array.prototype.forEach.call(document.querySelectorAll('[data-prev-shape]'), function (radio) {
+						radio.addEventListener('change', paint);
+					});
+
+					if (titleInput && titleOut) {
+						titleInput.addEventListener('input', function () {
+							titleOut.textContent = titleInput.value;
+							paint();
+						});
+					}
+
+					if (greetingInput && greetingOut) {
+						greetingInput.addEventListener('input', function () {
+							greetingOut.textContent = greetingInput.value;
+						});
+					}
+
+					paint();
 				}
 
-				input.addEventListener('input', function () {
-					var query = input.value.toLowerCase().trim();
-					fieldset.querySelectorAll('label.wplc-check').forEach(function (label) {
-						label.style.display = (!query || label.textContent.toLowerCase().indexOf(query) !== -1) ? '' : 'none';
+				var search = document.getElementById('wplc-page-search');
+				var pages = document.querySelector('.wplc-pages');
+
+				if (search && pages) {
+					search.addEventListener('input', function () {
+						var query = search.value.toLowerCase().trim();
+						Array.prototype.forEach.call(pages.querySelectorAll('label.wplc-check'), function (label) {
+							label.style.display = (!query || label.textContent.toLowerCase().indexOf(query) !== -1) ? '' : 'none';
+						});
 					});
-				});
+				}
 			})();
 			</script>
-
-			<?php self::render_agents_section(); ?>
 		</div>
 		<?php
 	}
@@ -846,7 +1057,7 @@ class WPLC_Admin {
 			'admin'   => array( 'error', __( 'Administrators keep chat access through their role, so it cannot be removed here.', 'wp-live-chat' ) ),
 		);
 		?>
-		<div class="card wplc-agents" id="wplc-agents">
+		<div class="card wplc-agents wplc-card" id="wplc-agents">
 			<h2><?php esc_html_e( 'Agents and users', 'wp-live-chat' ); ?></h2>
 			<p class="description"><?php esc_html_e( 'Agents can open the Conversations screen and reply to visitors. Add an existing WordPress user, create a new account, change the name shown in the dashboard and on replies, or remove access.', 'wp-live-chat' ); ?></p>
 

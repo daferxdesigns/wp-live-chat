@@ -4,7 +4,7 @@ Tags: live chat, chat, support, customer service, messaging
 Requires at least: 5.8
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.6.0
 License: Proprietary
 
 A self-hosted live chat widget with an agent dashboard. No third-party service, no account, no monthly fee.
@@ -134,6 +134,13 @@ Yes. **Live Chat → Settings → Where to show** lets you show the chat on all 
 
 == Changelog ==
 
+= 1.6.0 =
+* New: settings screen rebuilt as a clean card layout with a section menu, switches instead of checkboxes and a live preview of the chat button.
+* New: eight launcher icons (chat, headset, question, dots, envelope, phone, sparkle, heart) and a circle or rounded-square button shape.
+* New: **alert email address** — send chat alerts to the live chat inbox, or keep the site administrator address.
+* New: **new message email** — email the team when a visitor writes while no agent is online. One email per conversation every five minutes.
+* Fix: the log-in link in the alert email now opens the right conversation.
+
 = 1.5.0 =
 * New: **Before the chat starts** settings — switch the pre-chat form off for one-click guest chats, or choose which of first name, last name, email and contact number are required. The start endpoint enforces the same rules.
 * New: separate **icon colour** for the chat launcher, alongside the existing button colour.
@@ -187,6 +194,9 @@ Yes. **Live Chat → Settings → Where to show** lets you show the chat on all 
 * Initial release: widget, dashboard, settings, uninstall handling.
 
 == Upgrade Notice ==
+
+= 1.6.0 =
+Rebuilds the settings screen with a cleaner layout, adds more button icons and shapes, and adds a choice of alert email address plus an email for each new visitor message. No database changes.
 
 = 1.5.0 =
 Adds per-field pre-chat requirements (or no form at all), a launcher icon colour, a during-hours away auto-reply, and agent management. No database changes.

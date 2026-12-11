@@ -54,6 +54,7 @@ class WPLC_DB {
 			'accent_color'   => '#2563eb',
 			'launcher_color' => '#2563eb',
 			'launcher_icon'  => 'chat',
+			'launcher_shape' => 'circle',
 			'position'       => 'right',
 			'collect_email'  => 1,
 			'launcher_icon_color' => '#22c55e',
@@ -73,8 +74,143 @@ class WPLC_DB {
 			'away_reply'            => __( 'Thanks for getting in touch. All of our agents are busy or away right now, but we have your message and will reply here as soon as possible.', 'wp-live-chat' ),
 			'quick_replies'  => '',
 			'admin_sound'    => 1,
-			'email_admin_on_new_chat' => 1,
+			'email_admin_on_new_chat'    => 1,
+			'email_admin_on_new_message' => 1,
+			'notify_email'               => '',
 			'rating_enabled' => 1,
+		);
+	}
+
+	/**
+	 * Launcher icons offered in the settings screen.
+	 *
+	 * @return array
+	 */
+	public static function launcher_icons() {
+		return array(
+			'chat'     => __( 'Chat bubble', 'wp-live-chat' ),
+			'headset'  => __( 'Headset', 'wp-live-chat' ),
+			'question' => __( 'Question mark', 'wp-live-chat' ),
+			'dots'     => __( 'Bubble with dots', 'wp-live-chat' ),
+			'envelope' => __( 'Envelope', 'wp-live-chat' ),
+			'phone'    => __( 'Phone', 'wp-live-chat' ),
+			'sparkle'  => __( 'Sparkle', 'wp-live-chat' ),
+			'heart'    => __( 'Heart', 'wp-live-chat' ),
+		);
+	}
+
+	/**
+	 * Address that gets the chat alerts: the live chat inbox, else the admin email.
+	 *
+	 * @return string
+	 */
+	public static function alert_recipient() {
+		$settings = self::get_settings();
+		$custom   = isset( $settings['notify_email'] ) ? trim( (string) $settings['notify_email'] ) : '';
+
+		if ( '' !== $custom && is_email( $custom ) ) {
+			return $custom;
+		}
+
+		$admin = (string) get_option( 'admin_email' );
+
+		return is_email( $admin ) ? $admin : '';
+	}
+
+	/**
+	 * Send one styled alert email with a login link to the conversation.
+	 *
+	 * @param int    $conversation_id Conversation ID.
+	 * @param string $subject         Email subject.
+	 * @param string $title           Heading in the email.
+	 * @param string $intro           Short line under the heading.
+	 * @param array  $rows            Label => value rows.
+	 * @return bool
+	 */
+	public static function send_alert( $conversation_id, $subject, $title, $intro, $rows ) {
+		$to = self::alert_recipient();
+
+		if ( '' === $to ) {
+			return false;
+		}
+
+		$table = '';
+
+		foreach ( (array) $rows as $label => $value ) {
+			$table .= '<tr>'
+				. '<td class="wplc-label">' . esc_html( $label ) . '</td>'
+				. '<td>' . nl2br( esc_html( (string) $value ) ) . '</td>'
+				. '</tr>';
+		}
+
+		$conversation_url = admin_url( 'admin.php?page=wplc-chats&thread=' . (int) $conversation_id );
+		$login_url        = wp_login_url( $conversation_url );
+
+		$html = '<!doctype html><html><head><meta charset="utf-8">'
+			. '<style>'
+			. 'body{margin:0;padding:24px;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f2937;}'
+			. '.card{max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.08);}'
+			. '.head{background:#2563eb;color:#fff;padding:20px 24px;}'
+			. '.head h1{margin:0;font-size:20px;font-weight:600;}'
+			. '.head p{margin:6px 0 0;opacity:.9;font-size:14px;}'
+			. '.body{padding:24px;}'
+			. 'table{width:100%;border-collapse:collapse;}'
+			. 'td{padding:10px 0;border-bottom:1px solid #e5e7eb;vertical-align:top;font-size:14px;}'
+			. 'td.wplc-label{width:96px;color:#6b7280;font-weight:600;}'
+			. '.btn{display:inline-block;margin-top:20px;padding:10px 18px;background:#2563eb;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px;}'
+			. '.foot{padding:0 24px 24px;color:#6b7280;font-size:12px;}'
+			. '</style></head><body>'
+			. '<div class="card">'
+			. '<div class="head"><h1>' . esc_html( $title ) . '</h1><p>' . esc_html( $intro ) . '</p></div>'
+			. '<div class="body"><table>' . $table . '</table>'
+			. '<a class="btn" href="' . esc_url( $login_url ) . '">' . esc_html__( 'Log in and open this chat', 'wp-live-chat' ) . '</a></div>'
+			. '<div class="foot">' . esc_html__( 'Reply from Live Chat → Conversations in wp-admin.', 'wp-live-chat' ) . '</div>'
+			. '</div></body></html>';
+
+		return wp_mail( $to, $subject, $html, array( 'Content-Type: text/html; charset=UTF-8' ) );
+	}
+
+	/**
+	 * Email agents when a visitor writes while nobody is at the dashboard.
+	 *
+	 * One email per conversation every five minutes, so a busy chat does not
+	 * fill the inbox.
+	 *
+	 * @param int    $conversation_id Conversation ID.
+	 * @param string $body            Visitor message.
+	 * @param string $name            Visitor display name.
+	 * @return bool
+	 */
+	public static function notify_new_message( $conversation_id, $body, $name = '' ) {
+		$settings = self::get_settings();
+
+		if ( empty( $settings['email_admin_on_new_message'] ) || WPLC_Presence::is_online() ) {
+			return false;
+		}
+
+		$key = 'wplc_alert_' . (int) $conversation_id;
+
+		if ( get_transient( $key ) ) {
+			return false;
+		}
+
+		set_transient( $key, 1, 5 * MINUTE_IN_SECONDS );
+
+		$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+		$name = '' !== trim( (string) $name ) ? $name : __( 'Guest', 'wp-live-chat' );
+
+		return self::send_alert(
+			$conversation_id,
+			/* translators: 1: visitor name, 2: site name */
+			sprintf( __( 'New message from %1$s on %2$s', 'wp-live-chat' ), $name, $site ),
+			__( 'New chat message', 'wp-live-chat' ),
+			/* translators: %s: site name */
+			sprintf( __( 'A visitor wrote on %s while no agent was online.', 'wp-live-chat' ), $site ),
+			array(
+				__( 'From', 'wp-live-chat' )     => $name,
+				__( 'Message', 'wp-live-chat' )  => $body,
+				__( 'Received', 'wp-live-chat' ) => current_time( 'mysql' ),
+			)
 		);
 	}
 
@@ -185,15 +321,26 @@ class WPLC_DB {
 			'offline_reply_enabled',
 			'away_reply_enabled',
 			'email_admin_on_new_chat',
+			'email_admin_on_new_message',
 		);
 
 		foreach ( $flags as $flag ) {
 			$settings[ $flag ] = empty( $settings[ $flag ] ) ? 0 : 1;
 		}
 
-		if ( ! in_array( $settings['launcher_icon'], array( 'chat', 'headset', 'question', 'dots' ), true ) ) {
+		if ( ! array_key_exists( (string) $settings['launcher_icon'], self::launcher_icons() ) ) {
 			$settings['launcher_icon'] = 'chat';
 		}
+
+		/**
+		 * Launcher shapes: round or rounded square.
+		 *
+		 * @return array
+		 */
+		$settings['launcher_shape'] = 'rounded' === $settings['launcher_shape'] ? 'rounded' : 'circle';
+
+		$notify = isset( $settings['notify_email'] ) ? sanitize_email( (string) $settings['notify_email'] ) : '';
+		$settings['notify_email'] = is_email( $notify ) ? $notify : '';
 
 		$accent = sanitize_hex_color( $settings['accent_color'] );
 		if ( ! $accent ) {
@@ -345,63 +492,27 @@ class WPLC_DB {
 			self::add_message( $conversation_id, 'agent', 0, (string) $settings['away_reply'] );
 		}
 
-		// Email the site administrator when a chat starts and nobody is at the dashboard.
+		// Email the team when a chat starts and nobody is at the dashboard.
 		if ( $conversation_id && ! empty( $settings['email_admin_on_new_chat'] ) && ! WPLC_Presence::is_online() ) {
-			$to = (string) get_option( 'admin_email' );
-
-			if ( '' !== $to && is_email( $to ) ) {
-				$name  = trim( (string) $first_name . ' ' . (string) $last_name );
-				$name  = '' !== $name ? $name : __( 'Guest', 'wp-live-chat' );
-				$site  = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
-				$subject = sprintf( __( 'New chat started on %s', 'wp-live-chat' ), $site );
-
-				$rows = array(
+			$name   = trim( (string) $first_name . ' ' . (string) $last_name );
+			$name   = '' !== $name ? $name : __( 'Guest', 'wp-live-chat' );
+			$site   = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+			self::send_alert(
+				$conversation_id,
+				/* translators: %s: site name */
+				sprintf( __( 'New chat started on %s', 'wp-live-chat' ), $site ),
+				__( 'New chat started', 'wp-live-chat' ),
+				/* translators: %s: site name */
+				sprintf( __( 'A visitor started a chat on %s while no agent was online.', 'wp-live-chat' ), $site ),
+				array(
 					__( 'Visitor', 'wp-live-chat' ) => $name,
 					__( 'Email', 'wp-live-chat' )   => '' !== $email ? $email : '-',
 					__( 'Phone', 'wp-live-chat' )   => '' !== $phone ? $phone : '-',
 					__( 'Page', 'wp-live-chat' )    => '' !== $page_url ? $page_url : '-',
 					__( 'Started', 'wp-live-chat' ) => current_time( 'mysql' ),
-				);
+				)
+			);
 
-				$table = '';
-				foreach ( $rows as $label => $value ) {
-					$table .= '<tr>'
-						. '<td class="wplc-label">' . esc_html( $label ) . '</td>'
-						. '<td>' . esc_html( $value ) . '</td>'
-						. '</tr>';
-				}
-
-				$conversation_url = admin_url( 'admin.php?page=wplc-conversations&thread=' . (int) $conversation_id );
-				$login_url        = wp_login_url( $conversation_url );
-
-				$html = '<!doctype html><html><head><meta charset="utf-8">'
-					. '<style>'
-					. 'body{margin:0;padding:24px;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f2937;}'
-					. '.card{max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.08);}'
-					. '.head{background:#2563eb;color:#fff;padding:20px 24px;}'
-					. '.head h1{margin:0;font-size:20px;font-weight:600;}'
-					. '.head p{margin:6px 0 0;opacity:.9;font-size:14px;}'
-					. '.body{padding:24px;}'
-					. 'table{width:100%;border-collapse:collapse;}'
-					. 'td{padding:10px 0;border-bottom:1px solid #e5e7eb;vertical-align:top;font-size:14px;}'
-					. 'td.wplc-label{width:96px;color:#6b7280;font-weight:600;}'
-					. '.btn{display:inline-block;margin-top:20px;padding:10px 18px;background:#2563eb;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px;}'
-					. '.foot{padding:0 24px 24px;color:#6b7280;font-size:12px;}'
-					. '</style></head><body>'
-					. '<div class="card">'
-					. '<div class="head"><h1>' . esc_html__( 'New chat started', 'wp-live-chat' ) . '</h1><p>' . esc_html( sprintf( __( 'A visitor started a chat on %s while no agent was online.', 'wp-live-chat' ), $site ) ) . '</p></div>'
-					. '<div class="body"><table>' . $table . '</table>'
-					. '<a class="btn" href="' . esc_url( $login_url ) . '">' . esc_html__( 'Log in and open this chat', 'wp-live-chat' ) . '</a></div>'
-					. '<div class="foot">' . esc_html__( 'Reply from Live Chat → Conversations in wp-admin.', 'wp-live-chat' ) . '</div>'
-					. '</div></body></html>';
-
-				wp_mail(
-					$to,
-					$subject,
-					$html,
-					array( 'Content-Type: text/html; charset=UTF-8' )
-				);
-			}
 		}
 
 		return $conversation_id;

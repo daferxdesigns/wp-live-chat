@@ -511,6 +511,9 @@ class WPLC_Ajax {
 		$message_id = WPLC_DB::add_message( $conversation_id, 'visitor', get_current_user_id(), $body );
 		$message    = WPLC_DB::get_message( $message_id );
 
+		// Tell the team by email when nobody is watching the dashboard.
+		WPLC_DB::notify_new_message( $conversation_id, $body, WPLC_DB::display_name( $conversation ) );
+
 		delete_transient( self::typing_key( $conversation_id, 'visitor' ) );
 
 		wp_send_json_success(
