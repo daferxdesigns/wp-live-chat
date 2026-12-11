@@ -317,6 +317,9 @@ class WPLC_Admin {
 		$hover_color = isset( $input['launcher_hover_color'] ) ? sanitize_hex_color( $input['launcher_hover_color'] ) : '';
 		$output['launcher_hover_color'] = $hover_color ? $hover_color : '';
 
+		$icon_hover_color = isset( $input['launcher_icon_hover_color'] ) ? sanitize_hex_color( $input['launcher_icon_hover_color'] ) : '';
+		$output['launcher_icon_hover_color'] = $icon_hover_color ? $icon_hover_color : '';
+
 		$output['hours_enabled'] = empty( $input['hours_enabled'] ) ? 0 : 1;
 		$output['hours']         = WPLC_DB::normalize_hours( isset( $input['hours'] ) ? $input['hours'] : array() );
 
@@ -681,6 +684,16 @@ class WPLC_Admin {
 									<span class="wplc-switch-label"><?php esc_html_e( 'Use a custom hover colour', 'wp-live-chat' ); ?></span>
 								</label>
 								<input type="color" id="wplc-launcher-hover-color" name="wplc_settings[launcher_hover_color]" value="<?php echo esc_attr( $settings['launcher_hover_color'] ? $settings['launcher_hover_color'] : $settings['launcher_color'] ); ?>" data-prev-hover-color>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Icon hover colour', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Colour of the icon when the mouse is over the button. Leave it the same as the icon colour for no change.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<input type="color" id="wplc-launcher-icon-hover-color" name="wplc_settings[launcher_icon_hover_color]" value="<?php echo esc_attr( $settings['launcher_icon_hover_color'] ? $settings['launcher_icon_hover_color'] : $settings['launcher_icon_color'] ); ?>" data-prev-icon-hover-color>
 							</div>
 						</div>
 

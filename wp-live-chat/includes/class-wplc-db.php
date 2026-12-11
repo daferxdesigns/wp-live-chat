@@ -62,6 +62,7 @@ class WPLC_DB {
 			'launcher_border_color' => '#ffffff',
 			'launcher_hover_enabled' => 0,
 			'launcher_hover_color' => '',
+			'launcher_icon_hover_color' => '',
 			'show_contact_form'   => 1,
 			'require_name'        => 1,
 			'require_last_name'   => 1,
@@ -392,6 +393,9 @@ class WPLC_DB {
 		$settings['launcher_hover_enabled'] = ! empty( $settings['launcher_hover_enabled'] ) ? 1 : 0;
 		$hover_color = sanitize_hex_color( $settings['launcher_hover_color'] );
 		$settings['launcher_hover_color'] = $hover_color ? $hover_color : '';
+
+		$icon_hover_color = sanitize_hex_color( $settings['launcher_icon_hover_color'] );
+		$settings['launcher_icon_hover_color'] = $icon_hover_color ? $icon_hover_color : '';
 
 		return $settings;
 	}

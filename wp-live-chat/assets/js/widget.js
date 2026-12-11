@@ -78,7 +78,8 @@
 		var contactError = document.getElementById('wplc-contact-error');
 		var contactStart = document.getElementById('wplc-start');
 		var errorEl = document.getElementById('wplc-error');
-		var closedEl = document.getElementById('wplc-closed');
+ 		var closedEl = document.getElementById('wplc-closed');
+		var newChatBtn = document.getElementById('wplc-new-chat');
 		var badgeEl = document.getElementById('wplc-badge');
 		var presenceEl = document.getElementById('wplc-presence');
 		var presenceText = presenceEl ? presenceEl.querySelector('.wplc-presence-text') : null;
@@ -394,9 +395,13 @@
 			}
 		}
 
-		function setClosed(isClosed) {
+ 		function setClosed(isClosed) {
 			if (closedEl) {
 				closedEl.hidden = !isClosed;
+			}
+
+			if (newChatBtn) {
+				newChatBtn.hidden = !isClosed;
 			}
 
 			input.disabled = isClosed;
@@ -673,6 +678,29 @@
 		if (closeBtn) {
 			closeBtn.addEventListener('click', function () {
 				setOpen(false);
+			});
+		}
+
+		if (newChatBtn) {
+			newChatBtn.addEventListener('click', function () {
+				clearToken();
+				messagesEl.textContent = '';
+				lastId = 0;
+				showContact(!!config.contactForm);
+				if (!config.contactForm) {
+					form.hidden = false;
+					startChat();
+				} else {
+					form.hidden = true;
+				}
+				setClosed(false);
+				showRating(false);
+				if (ratingThanks) {
+					ratingThanks.hidden = true;
+				}
+				paintStars(0);
+				input.value = '';
+				autosize();
 			});
 		}
 

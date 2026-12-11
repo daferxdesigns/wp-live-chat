@@ -126,13 +126,20 @@ class WPLC_Frontend {
 
 		wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher{border:' . $border_width . 'px solid ' . $border_color . ';}' );
 
+		$hover_bg_base = $launcher ? $launcher : $accent;
+
 		if ( ! empty( $settings['launcher_hover_enabled'] ) && ! empty( $settings['launcher_hover_color'] ) ) {
 			$hover_color = sanitize_hex_color( $settings['launcher_hover_color'] );
 			if ( $hover_color ) {
-				wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher:hover{background:' . $hover_color . ';}' );
+				wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher:hover{background:' . $hover_color . ' !important;filter:none !important;}' );
 			}
 		} else {
-			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher:hover{filter:brightness(0.88);}' );
+			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher:hover{background:' . $hover_bg_base . ' !important;filter:brightness(0.88) !important;}' );
+		}
+
+		$icon_hover_color = sanitize_hex_color( $settings['launcher_icon_hover_color'] );
+		if ( $icon_hover_color ) {
+			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher:hover{color:' . $icon_hover_color . ' !important;}' );
 		}
 
 		$availability = self::availability( $settings );
@@ -301,6 +308,7 @@ class WPLC_Frontend {
 
 					<p class="wplc-error" id="wplc-error" hidden></p>
 					<p class="wplc-closed" id="wplc-closed" hidden><?php esc_html_e( 'This conversation is closed.', 'wp-live-chat' ); ?></p>
+					<button type="button" class="wplc-start wplc-new-chat" id="wplc-new-chat" hidden><?php esc_html_e( 'Start a new chat', 'wp-live-chat' ); ?></button>
 				</form>
 			</div>
 
