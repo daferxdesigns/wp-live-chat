@@ -6,6 +6,7 @@
  *   node tools/generate-serials.mjs --count 5            # how many
  *   node tools/generate-serials.mjs --expires 2027-06-30 # fixed expiry day
  *   node tools/generate-serials.mjs --days 730           # term in days from today
+ *   node tools/generate-serials.mjs --tier pro           # starter | growth | pro (default growth)
  *   node tools/generate-serials.mjs --check WPLC-XXXXX-XXXXX-XXXXX-XXXXX
  *
  * SECRET and ALPHABET must stay identical to includes/class-wplc-license.php.
@@ -20,6 +21,9 @@ const PREFIX = "WPLC";
 const EPOCH = Date.UTC(2024, 0, 1);
 const DAY = 86400000;
 const SIG_LEN = 10;
+const MARKER = "1";
+const TIERS = { starter: "A", growth: "B", pro: "C" };
+const TIER_BY_CODE = { A: "starter", B: "growth", C: "pro" };
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -69,8 +73,9 @@ function randomChars(length) {
   return out;
 }
 
-function serialForDay(dayIndex) {
-  const payload = encode(dayIndex, 4) + randomChars(6);
+function serialForDay(dayIndex, tierCode) {
+  // 4 day chars + plan marker + plan letter + 4 random chars = 10 signed chars.
+  const payload = encode(dayIndex, 4) + MARKER + tierCode + randomChars(4);
   const body = payload + sign(payload);
 
   return PREFIX + "-" + body.match(/.{5}/g).join("-");
@@ -95,7 +100,11 @@ const check = arg("check", null);
 if (check) {
   const code = check.toUpperCase().replace(/[^0-9A-Z]/g, "");
   const body = code.slice(PREFIX.length);
-  const validShape = code.length === 24 && code.startsWith(PREFIX) && /^[2-9A-HJ-NP-Z]{20}$/.test(body);
+  // New serials carry the plan marker "1" at body position 4; old ones do not.
+  const validShape =
+    code.length === 24 &&
+    code.startsWith(PREFIX) &&
+    /^[2-9A-HJ-NP-Z]{4}(?:1[ABC][2-9A-HJ-NP-Z]{14}|[2-9A-HJ-NP-Z]{16})$/.test(body);
 
   if (!validShape) {
     console.log("INVALID  wrong format");
@@ -113,13 +122,23 @@ if (check) {
   const days = decode(payload.slice(0, 4));
   const expires = EPOCH + (days + 1) * DAY - 1;
   const expired = expires <= Date.now();
+  const tier = MARKER === payload[4] ? TIER_BY_CODE[payload[5]] || "growth" : "pro (legacy, no plan)";
 
   console.log((expired ? "EXPIRED  " : "VALID    ") + PREFIX + "-" + body.match(/.{5}/g).join("-"));
   console.log("         expires " + label(expires));
+  console.log("         plan    " + tier);
   process.exit(expired ? 2 : 0);
 }
 
 const count = Math.max(1, parseInt(arg("count", "20"), 10) || 20);
+const tierName = String(arg("tier", "growth")).toLowerCase();
+const tierCode = TIERS[tierName];
+
+if (!tierCode) {
+  console.error("Unknown tier. Use --tier starter, --tier growth or --tier pro.");
+  process.exit(1);
+}
+
 const days = Math.max(1, parseInt(arg("days", "365"), 10) || 365);
 const fixed = parseDate(arg("expires", null));
 const expiry = fixed || Date.now() + days * DAY;
@@ -139,7 +158,7 @@ const serials = [];
 const seen = new Set();
 
 while (serials.length < count) {
-  const serial = serialForDay(dayIndex);
+  const serial = serialForDay(dayIndex, tierCode);
   if (seen.has(serial)) continue;
   seen.add(serial);
   serials.push(serial);
@@ -150,6 +169,7 @@ const lines = [
   "# WP Live Chat serial numbers",
   "# Issued:  " + label(Date.now()),
   "# Expires: " + expiresOn + " (all of them)",
+  "# Plan:    " + tierName,
   "#",
   "# " + count + " serials, one activation each. Keep this file private.",
   "",

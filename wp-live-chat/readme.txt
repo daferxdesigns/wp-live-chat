@@ -4,7 +4,7 @@ Tags: live chat, chat, support, customer service, messaging
 Requires at least: 5.8
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.7.0
 License: Proprietary
 
 A self-hosted live chat widget with an agent dashboard. No third-party service, no account, no monthly fee.
@@ -134,6 +134,15 @@ Yes. **Live Chat → Settings → Where to show** lets you show the chat on all 
 
 == Changelog ==
 
+= 1.7.0 =
+* New: **plan limits**. Without an active license you can change the basic look and text only. Advanced settings, agent changes and the full archive stay locked, and every save keeps the stored values for the locked fields.
+* New: **history window**. An expired license shows the last 30 days for 30 days after expiry, then 15 days. Old chats and leads are still stored, only hidden.
+* New: **Full leads** screen. Growth and Pro plan holders see the complete archive; other sites see a clear upgrade panel with every plan and the purchase contact.
+* New: **three plans** — Starter, Growth and Pro — with prices, features and a buy button that emails the license contact.
+* New: serial numbers now carry a plan. Serials issued before this version keep full access.
+* New: the license panel shows the current plan, its history length and agent places, and the purchase contact (Daryl Impang, darl132@gmail.com).
+* New: agent adds are capped by the plan.
+
 = 1.6.0 =
 * New: settings screen rebuilt as a clean card layout with a section menu, switches instead of checkboxes and a live preview of the chat button.
 * New: eight launcher icons (chat, headset, question, dots, envelope, phone, sparkle, heart) and a circle or rounded-square button shape.
@@ -194,6 +203,9 @@ Yes. **Live Chat → Settings → Where to show** lets you show the chat on all 
 * Initial release: widget, dashboard, settings, uninstall handling.
 
 == Upgrade Notice ==
+
+= 1.7.0 =
+Adds plan limits, a history window that shrinks after the license expires, a Full leads screen, three subscription plans and purchase contact details. No database changes.
 
 = 1.6.0 =
 Rebuilds the settings screen with a cleaner layout, adds more button icons and shapes, and adds a choice of alert email address plus an email for each new visitor message. No database changes.

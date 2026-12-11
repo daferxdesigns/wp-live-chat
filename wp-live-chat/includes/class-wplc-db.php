@@ -792,9 +792,43 @@ class WPLC_DB {
 	}
 
 	/**
+	 * Oldest record the licence still lets the site see.
+	 *
+	 * @return string UTC datetime, or an empty string for no limit.
+	 */
+	public static function history_floor() {
+		$days = WPLC_License::history_days();
+
+		if ( $days <= 0 ) {
+			return '';
+		}
+
+		return gmdate( 'Y-m-d H:i:s', time() - ( $days * DAY_IN_SECONDS ) );
+	}
+
+	/**
+	 * Rows that are stored but hidden by the licence history window.
+	 *
+	 * @return int
+	 */
+	public static function hidden_count() {
+		global $wpdb;
+
+		$floor = self::history_floor();
+
+		if ( '' === $floor ) {
+			return 0;
+		}
+
+		return (int) $wpdb->get_var(
+			$wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::conversations_table() . ' WHERE created_at < %s', $floor )
+		);
+	}
+
+	/**
 	 * WHERE clause and parameters shared by the lead queries.
 	 *
-	 * @param array $args search, lead_status, status.
+	 * @param array $args search, lead_status, status, history.
 	 * @return array
 	 */
 	private static function leads_where( $args ) {
@@ -802,6 +836,15 @@ class WPLC_DB {
 
 		$where  = '1=1';
 		$params = array();
+
+		if ( ! isset( $args['history'] ) || false !== $args['history'] ) {
+			$floor = self::history_floor();
+
+			if ( '' !== $floor ) {
+				$where   .= ' AND c.created_at >= %s';
+				$params[] = $floor;
+			}
+		}
 
 		$search = trim( (string) $args['search'] );
 
@@ -843,6 +886,7 @@ class WPLC_DB {
 				'search'      => '',
 				'lead_status' => '',
 				'status'      => '',
+				'history'     => true,
 				'per_page'    => 25,
 				'page'        => 1,
 				'orderby'     => 'created_at',
@@ -920,14 +964,16 @@ class WPLC_DB {
 
 		$conversations = self::conversations_table();
 		$week_ago      = gmdate( 'Y-m-d H:i:s', time() - ( 7 * DAY_IN_SECONDS ) );
+		$floor         = self::history_floor();
+		$range         = '' !== $floor ? $wpdb->prepare( ' AND created_at >= %s', $floor ) : '';
 
 		return array(
-			'total'    => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$conversations}" ),
-			'week'     => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$conversations} WHERE created_at >= %s", $week_ago ) ),
-			'new'      => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$conversations} WHERE lead_status = %s", 'new' ) ),
-			'won'      => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$conversations} WHERE lead_status = %s", 'won' ) ),
-			'rating'   => (float) $wpdb->get_var( "SELECT AVG(rating) FROM {$conversations} WHERE rating > 0" ),
-			'rated'    => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$conversations} WHERE rating > 0" ),
+			'total'    => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$conversations} WHERE 1=1 {$range}" ),
+			'week'     => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$conversations} WHERE created_at >= %s {$range}", $week_ago ) ),
+			'new'      => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$conversations} WHERE lead_status = %s {$range}", 'new' ) ),
+			'won'      => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$conversations} WHERE lead_status = %s {$range}", 'won' ) ),
+			'rating'   => (float) $wpdb->get_var( "SELECT AVG(rating) FROM {$conversations} WHERE rating > 0 {$range}" ),
+			'rated'    => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$conversations} WHERE rating > 0 {$range}" ),
 		);
 	}
 
@@ -960,6 +1006,12 @@ class WPLC_DB {
 			$params[] = $like;
 			$params[] = $like;
 			$params[] = $like;
+		}
+
+		$floor = self::history_floor();
+		if ( '' !== $floor ) {
+			$where   .= ' AND c.created_at >= %s';
+			$params[] = $floor;
 		}
 
 		$params[] = max( 1, min( 200, (int) $limit ) );
