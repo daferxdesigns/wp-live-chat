@@ -1817,3 +1817,16 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+/* Launcher border control */
+
+.wplc-border-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.wplc-border-row input[type="number"] {
+	width: 70px;
+}

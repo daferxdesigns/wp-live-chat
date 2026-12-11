@@ -307,6 +307,11 @@ class WPLC_Admin {
 
 		$output['launcher_shape'] = ( isset( $input['launcher_shape'] ) && 'rounded' === $input['launcher_shape'] ) ? 'rounded' : 'circle';
 
+		$output['launcher_border_width'] = isset( $input['launcher_border_width'] ) ? max( 0, min( 8, absint( $input['launcher_border_width'] ) ) ) : 0;
+
+		$border_color = isset( $input['launcher_border_color'] ) ? sanitize_hex_color( $input['launcher_border_color'] ) : '';
+		$output['launcher_border_color'] = $border_color ? $border_color : '#ffffff';
+
 		$output['hours_enabled'] = empty( $input['hours_enabled'] ) ? 0 : 1;
 		$output['hours']         = WPLC_DB::normalize_hours( isset( $input['hours'] ) ? $input['hours'] : array() );
 
@@ -640,6 +645,22 @@ class WPLC_Admin {
 							</div>
 							<div class="wplc-field-control">
 								<input type="color" id="wplc-launcher-icon-color" name="wplc_settings[launcher_icon_color]" value="<?php echo esc_attr( $settings['launcher_icon_color'] ); ?>" data-prev-ink>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Button border', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'A ring around the chat button. Set the width to 0 to remove it.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<div class="wplc-border-row">
+									<label class="screen-reader-text" for="wplc-launcher-border-width"><?php esc_html_e( 'Border width in pixels', 'wp-live-chat' ); ?></label>
+									<input type="number" id="wplc-launcher-border-width" class="small-text" min="0" max="8" step="1" name="wplc_settings[launcher_border_width]" value="<?php echo esc_attr( $settings['launcher_border_width'] ); ?>" data-prev-border-width>
+									<span class="wplc-inline-note"><?php esc_html_e( 'px', 'wp-live-chat' ); ?></span>
+									<label class="screen-reader-text" for="wplc-launcher-border-color"><?php esc_html_e( 'Border colour', 'wp-live-chat' ); ?></label>
+									<input type="color" id="wplc-launcher-border-color" name="wplc_settings[launcher_border_color]" value="<?php echo esc_attr( $settings['launcher_border_color'] ); ?>" data-prev-border-color>
+								</div>
 							</div>
 						</div>
 
@@ -1075,6 +1096,8 @@ class WPLC_Admin {
 					var accent = document.getElementById('wplc-accent');
 					var launcherColor = document.getElementById('wplc-launcher-color');
 					var ink = document.getElementById('wplc-launcher-icon-color');
+					var borderWidth = document.getElementById('wplc-launcher-border-width');
+					var borderColor = document.getElementById('wplc-launcher-border-color');
 					var launcher = preview.querySelector('[data-prev-launcher]');
 					var iconSlot = preview.querySelector('[data-prev-icon]');
 					var titleInput = document.querySelector('[data-prev-title]');
@@ -1099,10 +1122,13 @@ class WPLC_Admin {
 						if (launcher) {
 							var shape = document.querySelector('[data-prev-shape]:checked');
 							launcher.style.borderRadius = shape && 'rounded' === shape.value ? '18px' : '50%';
+
+							var width = borderWidth ? Math.max(0, Math.min(8, parseInt(borderWidth.value, 10) || 0)) : 0;
+							launcher.style.border = width + 'px solid ' + (borderColor ? borderColor.value : '#ffffff');
 						}
 					}
 
-					[accent, launcherColor, ink].forEach(function (input) {
+					[accent, launcherColor, ink, borderWidth, borderColor].forEach(function (input) {
 						if (input) {
 							input.addEventListener('input', paint);
 							input.addEventListener('change', paint);

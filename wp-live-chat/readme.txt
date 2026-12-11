@@ -4,7 +4,7 @@ Tags: live chat, chat, support, customer service, messaging
 Requires at least: 5.8
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.8.1
+Stable tag: 1.8.2
 License: Proprietary
 
 A self-hosted live chat widget with an agent dashboard. No third-party service, no account, no monthly fee.
@@ -133,6 +133,11 @@ Yes. **Live Chat → Settings → Where to show** lets you show the chat on all 
 2. The agent dashboard.
 
 == Changelog ==
+
+= 1.8.2 =
+* New: **button border** setting — pick a width from 0 to 8 px and any colour for the chat button. Width 0 removes the border.
+* Fix: the chat button border is now set by the plugin, so a theme can no longer add its own ring around it.
+* New: the border shows in the live preview on the settings screen.
 
 = 1.8.1 =
 * New: **License** tab on its own — current plan with status, serial, expiry, days left, history window, agent places and archive access, plus the activation form and the three plans.

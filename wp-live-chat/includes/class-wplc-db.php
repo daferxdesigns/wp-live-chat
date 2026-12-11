@@ -58,6 +58,8 @@ class WPLC_DB {
 			'position'       => 'right',
 			'collect_email'  => 1,
 			'launcher_icon_color' => '#22c55e',
+			'launcher_border_width' => 0,
+			'launcher_border_color' => '#ffffff',
 			'show_contact_form'   => 1,
 			'require_name'        => 1,
 			'require_last_name'   => 1,
@@ -374,9 +376,16 @@ class WPLC_DB {
 			$icon_color = '#22c55e';
 		}
 
-		$settings['accent_color']        = $accent;
-		$settings['launcher_color']      = $launcher;
-		$settings['launcher_icon_color'] = $icon_color;
+		$border_color = sanitize_hex_color( $settings['launcher_border_color'] );
+		if ( ! $border_color ) {
+			$border_color = '#ffffff';
+		}
+
+		$settings['accent_color']          = $accent;
+		$settings['launcher_color']        = $launcher;
+		$settings['launcher_icon_color']   = $icon_color;
+		$settings['launcher_border_width'] = max( 0, min( 8, (int) $settings['launcher_border_width'] ) );
+		$settings['launcher_border_color'] = $border_color;
 
 		return $settings;
 	}

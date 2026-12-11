@@ -120,6 +120,12 @@ class WPLC_Frontend {
 			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher{border-radius:18px;}' );
 		}
 
+		$border_width = isset( $settings['launcher_border_width'] ) ? max( 0, min( 8, (int) $settings['launcher_border_width'] ) ) : 0;
+		$border_color = isset( $settings['launcher_border_color'] ) ? sanitize_hex_color( $settings['launcher_border_color'] ) : '';
+		$border_color = $border_color ? $border_color : '#ffffff';
+
+		wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher{border:' . $border_width . 'px solid ' . $border_color . ';}' );
+
 		$availability = self::availability( $settings );
 
 		wp_localize_script(
