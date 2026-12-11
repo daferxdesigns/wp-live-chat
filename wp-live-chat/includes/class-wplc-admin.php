@@ -112,6 +112,15 @@ class WPLC_Admin {
 
 		add_submenu_page(
 			'wplc-chats',
+			__( 'License', 'wp-live-chat' ),
+			__( 'License', 'wp-live-chat' ),
+			'manage_options',
+			'wplc-license',
+			array( __CLASS__, 'render_license_page' )
+		);
+
+		add_submenu_page(
+			'wplc-chats',
 			__( 'Live Chat settings', 'wp-live-chat' ),
 			__( 'Settings', 'wp-live-chat' ),
 			'manage_options',
@@ -129,7 +138,7 @@ class WPLC_Admin {
 	public static function enqueue( $hook ) {
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 
-		if ( 'wplc-settings' === $page ) {
+		if ( 'wplc-settings' === $page || 'wplc-full-leads' === $page || 'wplc-license' === $page ) {
 			wp_enqueue_style( 'wplc-admin', WPLC_URL . 'assets/css/admin.css', array(), WPLC_VERSION );
 			return;
 		}
@@ -314,6 +323,19 @@ class WPLC_Admin {
 		$notify = isset( $input['notify_email'] ) ? sanitize_email( (string) $input['notify_email'] ) : '';
 		$output['notify_email'] = is_email( $notify ) ? $notify : '';
 
+		$output['inbox_enabled']    = empty( $input['inbox_enabled'] ) ? 0 : 1;
+		$output['inbox_show_leads'] = empty( $input['inbox_show_leads'] ) ? 0 : 1;
+		$output['inbox_access']     = ( isset( $input['inbox_access'] ) && 'admins' === $input['inbox_access'] ) ? 'admins' : 'agents';
+
+		$inbox_slug             = isset( $input['inbox_slug'] ) ? sanitize_title( $input['inbox_slug'] ) : '';
+		$output['inbox_slug']   = '' !== $inbox_slug ? $inbox_slug : 'wplc-inbox';
+		$output['inbox_title']  = isset( $input['inbox_title'] ) ? sanitize_text_field( $input['inbox_title'] ) : '';
+		$output['inbox_intro']  = isset( $input['inbox_intro'] ) ? sanitize_textarea_field( $input['inbox_intro'] ) : '';
+
+		if ( '' === $output['inbox_title'] ) {
+			$output['inbox_title'] = __( 'Team inbox', 'wp-live-chat' );
+		}
+
 		$output['rating_enabled'] = empty( $input['rating_enabled'] ) ? 0 : 1;
 
 		// Limited access: only the basic look and text may change.
@@ -489,7 +511,7 @@ class WPLC_Admin {
 							'<a href="mailto:' . esc_attr( $contact['email'] ) . '">' . esc_html( $contact['email'] ) . '</a>'
 						);
 						?>
-						<a href="<?php echo esc_url( admin_url( 'admin.php?page=wplc-full-leads' ) ); ?>"><?php esc_html_e( 'See plans', 'wp-live-chat' ); ?></a>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=wplc-license' ) ); ?>"><?php esc_html_e( 'See plans', 'wp-live-chat' ); ?></a>
 					</p>
 				</div>
 			</div>
@@ -505,8 +527,9 @@ class WPLC_Admin {
 						<a href="#wplc-before-chat"><?php esc_html_e( 'Before the chat', 'wp-live-chat' ); ?></a>
 						<a href="#wplc-hours"><?php esc_html_e( 'Hours and auto-replies', 'wp-live-chat' ); ?></a>
 						<a href="#wplc-alerts"><?php esc_html_e( 'Alerts', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-inbox"><?php esc_html_e( 'Team inbox', 'wp-live-chat' ); ?></a>
 						<a href="#wplc-agents"><?php esc_html_e( 'Agents', 'wp-live-chat' ); ?></a>
-						<a href="#wplc-license"><?php esc_html_e( 'License', 'wp-live-chat' ); ?></a>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=wplc-license' ) ); ?>"><?php esc_html_e( 'License', 'wp-live-chat' ); ?></a>
 					</nav>
 					<div id="wplc-license"><?php self::license_box(); ?></div>
 				</aside>
@@ -925,6 +948,86 @@ class WPLC_Admin {
 							</div>
 							<div class="wplc-field-control">
 								<?php $toggle( 'rating_enabled', __( 'Ask visitors to rate the chat', 'wp-live-chat' ), $settings['rating_enabled'] ); ?>
+							</div>
+						</div>
+					</section>
+
+					<section class="wplc-card<?php echo $locked ? ' is-locked' : ''; ?>" id="wplc-inbox"<?php echo $locked ? ' inert' : ''; ?>>
+						<header class="wplc-card-head">
+							<h2><?php esc_html_e( 'Team inbox', 'wp-live-chat' ); ?></h2>
+							<p><?php esc_html_e( 'A plain page outside wp-admin where the chat team can read and answer chats. Sign-in is required.', 'wp-live-chat' ); ?></p>
+						</header>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Inbox page', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'When it is off, the page answers with a short notice instead of the inbox.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<?php $toggle( 'inbox_enabled', __( 'Show the team inbox page', 'wp-live-chat' ), $settings['inbox_enabled'] ); ?>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-inbox-slug"><?php esc_html_e( 'Page address', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'The last part of the link. Keep it private but easy to type for the team.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<div class="wplc-inbox-url">
+									<span><?php echo esc_html( trailingslashit( home_url() ) ); ?></span>
+									<input type="text" id="wplc-inbox-slug" name="wplc_settings[inbox_slug]" value="<?php echo esc_attr( $settings['inbox_slug'] ); ?>" class="regular-text" maxlength="60">
+									<span>/</span>
+								</div>
+								<p class="wplc-inbox-live">
+									<?php esc_html_e( 'Current link:', 'wp-live-chat' ); ?>
+									<a href="<?php echo esc_url( WPLC_Inbox::url() ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( WPLC_Inbox::url() ); ?></a>
+									<a class="button button-small" href="<?php echo esc_url( WPLC_Inbox::url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open inbox', 'wp-live-chat' ); ?></a>
+								</p>
+								<p class="wplc-help"><?php esc_html_e( 'The new address works after you save. Old links stop working.', 'wp-live-chat' ); ?></p>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-inbox-title"><?php esc_html_e( 'Page name', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Shown in the tab title and the header.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<input type="text" id="wplc-inbox-title" class="regular-text" name="wplc_settings[inbox_title]" value="<?php echo esc_attr( $settings['inbox_title'] ); ?>" maxlength="60">
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-inbox-intro"><?php esc_html_e( 'Empty screen text', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Shown before an agent picks a conversation.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<textarea id="wplc-inbox-intro" class="large-text" rows="2" name="wplc_settings[inbox_intro]"><?php echo esc_textarea( $settings['inbox_intro'] ); ?></textarea>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-inbox-access"><?php esc_html_e( 'Who can open it', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Everyone else sees a short notice, even when signed in.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<select id="wplc-inbox-access" name="wplc_settings[inbox_access]">
+									<option value="agents" <?php selected( 'agents', $settings['inbox_access'] ); ?>><?php esc_html_e( 'Chat agents and administrators', 'wp-live-chat' ); ?></option>
+									<option value="admins" <?php selected( 'admins', $settings['inbox_access'] ); ?>><?php esc_html_e( 'Administrators only', 'wp-live-chat' ); ?></option>
+								</select>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Lead stage', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Show the lead stage menu above the reply box.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<?php $toggle( 'inbox_show_leads', __( 'Let agents change the lead stage', 'wp-live-chat' ), $settings['inbox_show_leads'] ); ?>
 							</div>
 						</div>
 					</section>
@@ -1416,16 +1519,86 @@ class WPLC_Admin {
 			return;
 		}
 
-		$serial  = WPLC_License::serial();
 		$valid   = WPLC_License::is_valid();
-		$expires = WPLC_License::expires();
-		$days    = WPLC_License::days_left();
+		$serial  = WPLC_License::serial();
 		$plan    = WPLC_License::plan();
-		$contact = WPLC_License::contact();
-		$notice  = isset( $_GET['wplc_license_notice'] ) ? sanitize_key( wp_unslash( $_GET['wplc_license_notice'] ) ) : '';
+		$days    = WPLC_License::days_left();
+		$expires = WPLC_License::expires();
 		?>
 		<div class="card wplc-license">
 			<h2><?php esc_html_e( 'License', 'wp-live-chat' ); ?></h2>
+
+			<p class="wplc-license-line">
+				<?php if ( $valid ) : ?>
+					<span class="wplc-license-state is-active"><?php echo esc_html( $plan['label'] ); ?></span>
+					<span class="wplc-license-days">
+						<?php
+						printf(
+							/* translators: %s: number of days */
+							esc_html( _n( '%s day left', '%s days left', $days, 'wp-live-chat' ) ),
+							esc_html( number_format_i18n( $days ) )
+						);
+						?>
+					</span>
+				<?php elseif ( '' !== $serial ) : ?>
+					<span class="wplc-license-state is-expired"><?php esc_html_e( 'Expired', 'wp-live-chat' ); ?></span>
+				<?php else : ?>
+					<span class="wplc-license-state is-empty"><?php esc_html_e( 'Not activated', 'wp-live-chat' ); ?></span>
+				<?php endif; ?>
+			</p>
+
+			<?php if ( $expires > 0 ) : ?>
+				<p class="wplc-license-contact">
+					<?php
+					printf(
+						/* translators: %s: date */
+						esc_html__( 'Until %s', 'wp-live-chat' ),
+						esc_html( wp_date( (string) get_option( 'date_format' ), $expires ) )
+					);
+					?>
+				</p>
+			<?php endif; ?>
+
+			<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=wplc-license' ) ); ?>"><?php esc_html_e( 'Manage license', 'wp-live-chat' ); ?></a></p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * License tab: current plan, usage, plans and the activation form.
+	 *
+	 * @return void
+	 */
+	public static function render_license_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to change the license.', 'wp-live-chat' ) );
+		}
+
+		$valid     = WPLC_License::is_valid();
+		$serial    = WPLC_License::serial();
+		$expires   = WPLC_License::expires();
+		$days      = WPLC_License::days_left();
+		$plan      = WPLC_License::plan();
+		$plans     = WPLC_License::plans();
+		$contact   = WPLC_License::contact();
+		$agents    = count( self::agent_users() );
+		$limit     = (int) $plan['agents'];
+		$history   = (int) $plan['history'];
+		$hidden    = WPLC_DB::hidden_count();
+		$notice    = isset( $_GET['wplc_license_notice'] ) ? sanitize_key( wp_unslash( $_GET['wplc_license_notice'] ) ) : '';
+		$state     = $valid ? 'active' : ( '' !== $serial ? 'expired' : 'empty' );
+		?>
+		<div class="wrap wplc-license-page">
+			<div class="wplc-settings-head">
+				<div>
+					<h1 class="wplc-admin-title"><?php esc_html_e( 'License', 'wp-live-chat' ); ?></h1>
+					<p class="wplc-settings-sub"><?php esc_html_e( 'Your plan, what it includes, and how to renew it.', 'wp-live-chat' ); ?></p>
+				</div>
+				<div class="wplc-settings-actions">
+					<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=wplc-settings' ) ); ?>"><?php esc_html_e( 'Settings', 'wp-live-chat' ); ?></a>
+					<a class="button button-primary" href="<?php echo esc_url( WPLC_License::purchase_url( $plan['key'] ? $plan['key'] : 'growth' ) ); ?>"><?php esc_html_e( 'Renew or upgrade', 'wp-live-chat' ); ?></a>
+				</div>
+			</div>
 
 			<?php if ( 'activated' === $notice ) : ?>
 				<div class="notice notice-success inline"><p><?php esc_html_e( 'Serial number activated. Thank you!', 'wp-live-chat' ); ?></p></div>
@@ -1437,70 +1610,174 @@ class WPLC_Admin {
 				<div class="notice notice-success inline"><p><?php esc_html_e( 'Serial number removed from this site.', 'wp-live-chat' ); ?></p></div>
 			<?php endif; ?>
 
-			<p>
-				<?php if ( $valid ) : ?>
-					<span class="wplc-license-state is-active"><?php echo esc_html( $plan['label'] ); ?></span>
-					<?php
-					printf(
-						/* translators: 1: serial number, 2: expiry date, 3: days remaining */
-						esc_html__( '%1$s expires on %2$s — %3$s days left.', 'wp-live-chat' ),
-						'<code>' . esc_html( WPLC_License::format( $serial ) ) . '</code>',
-						esc_html( wp_date( (string) get_option( 'date_format' ), $expires ) ),
-						esc_html( number_format_i18n( $days ) )
-					);
-					?>
-				<?php elseif ( '' !== $serial ) : ?>
-					<span class="wplc-license-state is-expired"><?php esc_html_e( 'Expired', 'wp-live-chat' ); ?></span>
-					<?php
-					printf(
-						/* translators: %s: expiry date */
-						esc_html__( 'The serial number expired on %s. Basic settings still work, but advanced settings, extra agents and full history are locked.', 'wp-live-chat' ),
-						esc_html( wp_date( (string) get_option( 'date_format' ), $expires ) )
-					);
-					?>
-				<?php else : ?>
-					<span class="wplc-license-state is-empty"><?php esc_html_e( 'Not activated', 'wp-live-chat' ); ?></span>
-					<?php esc_html_e( 'Enter the serial number you received to switch the widget on.', 'wp-live-chat' ); ?>
-				<?php endif; ?>
-			</p>
+			<div class="wplc-license-grid">
+				<section class="wplc-card wplc-license-current is-<?php echo esc_attr( $state ); ?>">
+					<div class="wplc-license-current-head">
+						<div>
+							<span class="wplc-license-kicker"><?php esc_html_e( 'Current plan', 'wp-live-chat' ); ?></span>
+							<h2><?php echo esc_html( $valid ? $plan['label'] : ( 'expired' === $state ? __( 'Expired', 'wp-live-chat' ) : __( 'No plan yet', 'wp-live-chat' ) ) ); ?></h2>
+						</div>
+						<?php if ( $valid ) : ?>
+							<p class="wplc-license-price">
+								<span class="wplc-license-currency"><?php echo esc_html( $plan['currency'] ); ?></span>
+								<span class="wplc-license-amount"><?php echo esc_html( $plan['price'] ); ?></span>
+								<span class="wplc-license-period"><?php echo esc_html( $plan['period'] ); ?></span>
+							</p>
+						<?php endif; ?>
+					</div>
 
-			<?php if ( $valid ) : ?>
-				<p class="wplc-license-meta">
-					<?php
-					printf(
-						/* translators: 1: days of history, 2: agent limit */
-						esc_html__( 'History on this plan: %1$s. Agents: %2$s.', 'wp-live-chat' ),
-						esc_html( (int) $plan['history'] > 0 ? sprintf( _n( '%d day', '%d days', (int) $plan['history'], 'wp-live-chat' ), (int) $plan['history'] ) : __( 'unlimited', 'wp-live-chat' ) ),
-						esc_html( (int) $plan['agents'] > 0 ? number_format_i18n( (int) $plan['agents'] ) : __( 'unlimited', 'wp-live-chat' ) )
-					);
-					?>
-				</p>
-			<?php endif; ?>
+					<dl class="wplc-license-rows">
+						<div>
+							<dt><?php esc_html_e( 'Status', 'wp-live-chat' ); ?></dt>
+							<dd>
+								<?php if ( $valid ) : ?>
+									<span class="wplc-badge is-good"><?php esc_html_e( 'Active', 'wp-live-chat' ); ?></span>
+								<?php elseif ( 'expired' === $state ) : ?>
+									<span class="wplc-badge is-warn"><?php esc_html_e( 'Limited access', 'wp-live-chat' ); ?></span>
+								<?php else : ?>
+									<span class="wplc-badge is-muted"><?php esc_html_e( 'Not activated', 'wp-live-chat' ); ?></span>
+								<?php endif; ?>
+							</dd>
+						</div>
+						<div>
+							<dt><?php esc_html_e( 'Serial number', 'wp-live-chat' ); ?></dt>
+							<dd><?php echo '' !== $serial ? '<code>' . esc_html( WPLC_License::format( $serial ) ) . '</code>' : '—'; ?></dd>
+						</div>
+						<div>
+							<dt><?php esc_html_e( 'Expires', 'wp-live-chat' ); ?></dt>
+							<dd>
+								<?php
+								if ( $expires > 0 ) {
+									echo esc_html( wp_date( (string) get_option( 'date_format' ), $expires ) );
+									if ( $valid ) {
+										printf(
+											/* translators: %s: number of days */
+											esc_html( ' · ' . _n( '%s day left', '%s days left', $days, 'wp-live-chat' ) ),
+											esc_html( number_format_i18n( $days ) )
+										);
+									}
+								} else {
+									echo '—';
+								}
+								?>
+							</dd>
+						</div>
+						<div>
+							<dt><?php esc_html_e( 'History shown', 'wp-live-chat' ); ?></dt>
+							<dd>
+								<?php
+								$shown = WPLC_License::history_days();
+								echo esc_html( 0 === $shown ? __( 'Everything', 'wp-live-chat' ) : sprintf( _n( '%d day', '%d days', $shown, 'wp-live-chat' ), $shown ) );
 
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="wplc_license">
-				<?php wp_nonce_field( 'wplc_license' ); ?>
-				<p>
-					<label class="screen-reader-text" for="wplc-serial"><?php esc_html_e( 'Serial number', 'wp-live-chat' ); ?></label>
-					<input type="text" id="wplc-serial" class="regular-text" name="wplc_serial" placeholder="WPLC-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false">
-					<button type="submit" class="button button-primary"><?php esc_html_e( 'Activate', 'wp-live-chat' ); ?></button>
-					<?php if ( '' !== $serial ) : ?>
-						<button type="submit" class="button-link wplc-license-remove" name="wplc_remove" value="1"><?php esc_html_e( 'Remove serial', 'wp-live-chat' ); ?></button>
+								if ( $hidden > 0 ) {
+									printf(
+										/* translators: %s: number of records */
+										esc_html( ' · ' . _n( '%s record hidden', '%s records hidden', $hidden, 'wp-live-chat' ) ),
+										esc_html( number_format_i18n( $hidden ) )
+									);
+								}
+								?>
+							</dd>
+						</div>
+						<div>
+							<dt><?php esc_html_e( 'Agents', 'wp-live-chat' ); ?></dt>
+							<dd>
+								<?php
+								echo esc_html(
+									sprintf(
+										/* translators: 1: agents used, 2: agent limit */
+										__( '%1$s of %2$s places used', 'wp-live-chat' ),
+										number_format_i18n( $agents ),
+										$valid && $limit > 0 ? number_format_i18n( $limit ) : ( $valid ? __( 'unlimited', 'wp-live-chat' ) : '0' )
+									)
+								);
+								?>
+							</dd>
+						</div>
+						<div>
+							<dt><?php esc_html_e( 'Full leads archive', 'wp-live-chat' ); ?></dt>
+							<dd><?php echo WPLC_License::full_leads_allowed() ? esc_html__( 'Open', 'wp-live-chat' ) : esc_html__( 'Locked', 'wp-live-chat' ); ?></dd>
+						</div>
+					</dl>
+
+					<?php if ( $valid && 0 < $days ) : ?>
+						<div class="wplc-license-bar" aria-hidden="true">
+							<span style="width:<?php echo esc_attr( max( 4, min( 100, (int) round( $days / 365 * 100 ) ) ) ); ?>%"></span>
+						</div>
 					<?php endif; ?>
-				</p>
-			</form>
 
-			<p class="wplc-license-contact">
-				<?php
-				printf(
-					/* translators: 1: contact name, 2: contact email */
-					esc_html__( 'To buy or renew a license, contact %1$s at %2$s.', 'wp-live-chat' ),
-					esc_html( $contact['name'] ),
-					'<a href="mailto:' . esc_attr( $contact['email'] ) . '">' . esc_html( $contact['email'] ) . '</a>'
-				);
-				?>
-			</p>
-			<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=wplc-full-leads' ) ); ?>"><?php esc_html_e( 'See plans', 'wp-live-chat' ); ?></a></p>
+					<p class="wplc-license-note">
+						<?php
+						if ( $valid ) {
+							esc_html_e( 'Everything on this plan is open: settings, agents and the lead archive.', 'wp-live-chat' );
+						} else {
+							esc_html_e( 'Without an active serial only basic settings change, agents stay locked, and older history is hidden but kept in your database.', 'wp-live-chat' );
+						}
+						?>
+					</p>
+				</section>
+
+				<section class="wplc-card wplc-license-activate">
+					<header class="wplc-card-head">
+						<h2><?php esc_html_e( 'Activate a serial', 'wp-live-chat' ); ?></h2>
+						<p><?php esc_html_e( 'Paste the serial number you received. It works offline on this site.', 'wp-live-chat' ); ?></p>
+					</header>
+
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wplc-license-form">
+						<input type="hidden" name="action" value="wplc_license">
+						<?php wp_nonce_field( 'wplc_license' ); ?>
+						<label class="screen-reader-text" for="wplc-serial"><?php esc_html_e( 'Serial number', 'wp-live-chat' ); ?></label>
+						<input type="text" id="wplc-serial" name="wplc_serial" placeholder="WPLC-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false">
+						<button type="submit" class="button button-primary"><?php esc_html_e( 'Activate', 'wp-live-chat' ); ?></button>
+						<?php if ( '' !== $serial ) : ?>
+							<button type="submit" class="button-link wplc-license-remove" name="wplc_remove" value="1"><?php esc_html_e( 'Remove serial', 'wp-live-chat' ); ?></button>
+						<?php endif; ?>
+					</form>
+
+					<div class="wplc-license-help">
+						<p>
+							<?php
+							printf(
+								/* translators: 1: contact name, 2: contact email */
+								esc_html__( 'Need a serial? Contact %1$s at %2$s.', 'wp-live-chat' ),
+								esc_html( $contact['name'] ),
+								'<a href="mailto:' . esc_attr( $contact['email'] ) . '">' . esc_html( $contact['email'] ) . '</a>'
+							);
+							?>
+						</p>
+						<p>
+							<?php
+							printf(
+								/* translators: 1: contact name, 2: contact email */
+								esc_html__( 'Send your site address and the plan you want to %2$s. %1$s replies with the serial and payment details.', 'wp-live-chat' ),
+								esc_html( $contact['name'] ),
+								'<a href="mailto:' . esc_attr( $contact['email'] ) . '">' . esc_html( $contact['email'] ) . '</a>'
+							);
+							?>
+						</p>
+					</div>
+				</section>
+			</div>
+
+			<div class="wplc-plans-head">
+				<h2 class="wplc-plans-title"><?php esc_html_e( 'Plans', 'wp-live-chat' ); ?></h2>
+				<p><?php esc_html_e( 'Prices are per site, per month, in AUD. Change plan any time by activating a new serial.', 'wp-live-chat' ); ?></p>
+			</div>
+
+			<?php self::plan_cards(); ?>
+
+			<section class="wplc-card wplc-license-faq">
+				<header class="wplc-card-head">
+					<h2><?php esc_html_e( 'What happens without an active license', 'wp-live-chat' ); ?></h2>
+					<p><?php esc_html_e( 'Nothing is deleted. Your chats and leads stay in the database.', 'wp-live-chat' ); ?></p>
+				</header>
+				<ul class="wplc-license-list">
+					<li><strong><?php esc_html_e( 'Basic settings only', 'wp-live-chat' ); ?></strong> — <?php esc_html_e( 'name, greeting, colours, icon, shape and position still save.', 'wp-live-chat' ); ?></li>
+					<li><strong><?php esc_html_e( 'History window', 'wp-live-chat' ); ?></strong> — <?php esc_html_e( 'the last 30 days for 30 days after expiry, then the last 15 days.', 'wp-live-chat' ); ?></li>
+					<li><strong><?php esc_html_e( 'Older records', 'wp-live-chat' ); ?></strong> — <?php esc_html_e( 'kept, but hidden from the lists and ready when you renew.', 'wp-live-chat' ); ?></li>
+					<li><strong><?php esc_html_e( 'Agents and the full archive', 'wp-live-chat' ); ?></strong> — <?php esc_html_e( 'locked until a current serial is active.', 'wp-live-chat' ); ?></li>
+				</ul>
+			</section>
 		</div>
 		<?php
 	}

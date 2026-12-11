@@ -78,6 +78,12 @@ class WPLC_DB {
 			'email_admin_on_new_message' => 1,
 			'notify_email'               => '',
 			'rating_enabled' => 1,
+			'inbox_enabled'  => 1,
+			'inbox_slug'     => 'wplc-inbox',
+			'inbox_title'    => __( 'Team inbox', 'wp-live-chat' ),
+			'inbox_intro'    => __( 'Pick a conversation on the left to start replying. Replies go straight to the visitor.', 'wp-live-chat' ),
+			'inbox_access'   => 'agents',
+			'inbox_show_leads' => 1,
 		);
 	}
 
@@ -341,6 +347,17 @@ class WPLC_DB {
 
 		$notify = isset( $settings['notify_email'] ) ? sanitize_email( (string) $settings['notify_email'] ) : '';
 		$settings['notify_email'] = is_email( $notify ) ? $notify : '';
+
+		$inbox_slug = isset( $settings['inbox_slug'] ) ? sanitize_title( (string) $settings['inbox_slug'] ) : '';
+		$settings['inbox_slug'] = '' !== $inbox_slug ? $inbox_slug : 'wplc-inbox';
+
+		$settings['inbox_access'] = isset( $settings['inbox_access'] ) && 'admins' === $settings['inbox_access'] ? 'admins' : 'agents';
+		$settings['inbox_enabled'] = empty( $settings['inbox_enabled'] ) ? 0 : 1;
+		$settings['inbox_show_leads'] = empty( $settings['inbox_show_leads'] ) ? 0 : 1;
+
+		if ( empty( $settings['inbox_title'] ) ) {
+			$settings['inbox_title'] = __( 'Team inbox', 'wp-live-chat' );
+		}
 
 		$accent = sanitize_hex_color( $settings['accent_color'] );
 		if ( ! $accent ) {

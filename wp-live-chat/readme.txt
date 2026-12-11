@@ -4,7 +4,7 @@ Tags: live chat, chat, support, customer service, messaging
 Requires at least: 5.8
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.7.0
+Stable tag: 1.8.1
 License: Proprietary
 
 A self-hosted live chat widget with an agent dashboard. No third-party service, no account, no monthly fee.
@@ -134,6 +134,16 @@ Yes. **Live Chat → Settings → Where to show** lets you show the chat on all 
 
 == Changelog ==
 
+= 1.8.1 =
+* New: **License** tab on its own — current plan with status, serial, expiry, days left, history window, agent places and archive access, plus the activation form and the three plans.
+* Fix: the **Full leads** and **License** screens now load the plugin styles, so they no longer show as plain unstyled HTML.
+* Fix: every “See plans” and “Manage license” link now opens the License tab.
+
+= 1.8.0 =
+* New: **Team inbox** — a plain page outside wp-admin where agents read and answer chats. Sign-in is required, and only chat agents (or administrators, if you choose) can open it.
+* New: inbox settings — on/off, page address, page name, empty screen text, who can open it, and the lead stage menu.
+* New: the inbox page has the conversation list, search, open and closed filters, quick replies, sound, live typing, lead stage, open and close, and a clean mobile layout.
+
 = 1.7.0 =
 * New: **plan limits**. Without an active license you can change the basic look and text only. Advanced settings, agent changes and the full archive stay locked, and every save keeps the stored values for the locked fields.
 * New: **history window**. An expired license shows the last 30 days for 30 days after expiry, then 15 days. Old chats and leads are still stored, only hidden.
@@ -203,6 +213,9 @@ Yes. **Live Chat → Settings → Where to show** lets you show the chat on all 
 * Initial release: widget, dashboard, settings, uninstall handling.
 
 == Upgrade Notice ==
+
+= 1.8.0 =
+Adds the Team inbox page: a clean, mobile-ready reply screen on the front of the site that needs a login and chat access. No database changes.
 
 = 1.7.0 =
 Adds plan limits, a history window that shrinks after the license expires, a Full leads screen, three subscription plans and purchase contact details. No database changes.
