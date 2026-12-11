@@ -4,7 +4,7 @@ Tags: live chat, chat, support, customer service, messaging
 Requires at least: 5.8
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.8.2
+Stable tag: 1.8.4
 License: Proprietary
 
 A self-hosted live chat widget with an agent dashboard. No third-party service, no account, no monthly fee.
@@ -133,6 +133,12 @@ Yes. **Live Chat → Settings → Where to show** lets you show the chat on all 
 2. The agent dashboard.
 
 == Changelog ==
+
+= 1.8.4 =
+* New: **hover colour** for the chat button. Turn it on and pick a colour, or leave it off to darken the button colour on hover.
+
+= 1.8.3 =
+* New: change an agent's password from the Agents and users card. Pick the agent, type the new password twice. The new password must have at least 8 characters.
 
 = 1.8.2 =
 * New: **button border** setting — pick a width from 0 to 8 px and any colour for the chat button. Width 0 removes the border.

@@ -126,6 +126,15 @@ class WPLC_Frontend {
 
 		wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher{border:' . $border_width . 'px solid ' . $border_color . ';}' );
 
+		if ( ! empty( $settings['launcher_hover_enabled'] ) && ! empty( $settings['launcher_hover_color'] ) ) {
+			$hover_color = sanitize_hex_color( $settings['launcher_hover_color'] );
+			if ( $hover_color ) {
+				wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher:hover{background:' . $hover_color . ';}' );
+			}
+		} else {
+			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher:hover{filter:brightness(0.88);}' );
+		}
+
 		$availability = self::availability( $settings );
 
 		wp_localize_script(

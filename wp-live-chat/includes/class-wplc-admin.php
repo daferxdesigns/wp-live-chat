@@ -29,6 +29,7 @@ class WPLC_Admin {
 		add_action( 'admin_post_wplc_create_agent', array( __CLASS__, 'handle_create_agent' ) );
 		add_action( 'admin_post_wplc_remove_agent', array( __CLASS__, 'handle_remove_agent' ) );
 		add_action( 'admin_post_wplc_rename_agent', array( __CLASS__, 'handle_rename_agent' ) );
+		add_action( 'admin_post_wplc_change_agent_password', array( __CLASS__, 'handle_change_agent_password' ) );
 	}
 
 	/**
@@ -311,6 +312,10 @@ class WPLC_Admin {
 
 		$border_color = isset( $input['launcher_border_color'] ) ? sanitize_hex_color( $input['launcher_border_color'] ) : '';
 		$output['launcher_border_color'] = $border_color ? $border_color : '#ffffff';
+
+		$output['launcher_hover_enabled'] = ! empty( $input['launcher_hover_enabled'] ) ? 1 : 0;
+		$hover_color = isset( $input['launcher_hover_color'] ) ? sanitize_hex_color( $input['launcher_hover_color'] ) : '';
+		$output['launcher_hover_color'] = $hover_color ? $hover_color : '';
 
 		$output['hours_enabled'] = empty( $input['hours_enabled'] ) ? 0 : 1;
 		$output['hours']         = WPLC_DB::normalize_hours( isset( $input['hours'] ) ? $input['hours'] : array() );
@@ -661,6 +666,21 @@ class WPLC_Admin {
 									<label class="screen-reader-text" for="wplc-launcher-border-color"><?php esc_html_e( 'Border colour', 'wp-live-chat' ); ?></label>
 									<input type="color" id="wplc-launcher-border-color" name="wplc_settings[launcher_border_color]" value="<?php echo esc_attr( $settings['launcher_border_color'] ); ?>" data-prev-border-color>
 								</div>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<span class="wplc-field-title"><?php esc_html_e( 'Hover colour', 'wp-live-chat' ); ?></span>
+								<p class="wplc-help"><?php esc_html_e( 'Change the button colour when the mouse is over it. Leave it off to darken the button colour on hover.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<label class="wplc-switch">
+									<input type="checkbox" name="wplc_settings[launcher_hover_enabled]" value="1" <?php checked( ! empty( $settings['launcher_hover_enabled'] ) ); ?> data-prev-hover-enabled>
+									<span class="wplc-switch-track" aria-hidden="true"></span>
+									<span class="wplc-switch-label"><?php esc_html_e( 'Use a custom hover colour', 'wp-live-chat' ); ?></span>
+								</label>
+								<input type="color" id="wplc-launcher-hover-color" name="wplc_settings[launcher_hover_color]" value="<?php echo esc_attr( $settings['launcher_hover_color'] ? $settings['launcher_hover_color'] : $settings['launcher_color'] ); ?>" data-prev-hover-color>
 							</div>
 						</div>
 
@@ -1098,6 +1118,8 @@ class WPLC_Admin {
 					var ink = document.getElementById('wplc-launcher-icon-color');
 					var borderWidth = document.getElementById('wplc-launcher-border-width');
 					var borderColor = document.getElementById('wplc-launcher-border-color');
+					var hoverEnabled = document.querySelector('[data-prev-hover-enabled]');
+					var hoverColor = document.getElementById('wplc-launcher-hover-color');
 					var launcher = preview.querySelector('[data-prev-launcher]');
 					var iconSlot = preview.querySelector('[data-prev-icon]');
 					var titleInput = document.querySelector('[data-prev-title]');
@@ -1125,7 +1147,42 @@ class WPLC_Admin {
 
 							var width = borderWidth ? Math.max(0, Math.min(8, parseInt(borderWidth.value, 10) || 0)) : 0;
 							launcher.style.border = width + 'px solid ' + (borderColor ? borderColor.value : '#ffffff');
+
+							if (hoverEnabled && hoverEnabled.checked && hoverColor) {
+								launcher.dataset.hoverColor = hoverColor.value;
+							} else {
+								delete launcher.dataset.hoverColor;
+							}
 						}
+					}
+
+					[accent, launcherColor, ink, borderWidth, borderColor, hoverColor].forEach(function (input) {
+						if (input) {
+							input.addEventListener('input', paint);
+							input.addEventListener('change', paint);
+						}
+					});
+					if (hoverEnabled) {
+						hoverEnabled.addEventListener('change', paint);
+					}
+
+					// hover preview
+					if (launcher) {
+						launcher.addEventListener('mouseenter', function () {
+							if (launcher.dataset.hoverColor) {
+								launcher.dataset.prevBg = launcher.style.background || '';
+								launcher.style.background = launcher.dataset.hoverColor;
+							} else {
+								launcher.style.filter = 'brightness(0.88)';
+							}
+						});
+						launcher.addEventListener('mouseleave', function () {
+							if (launcher.dataset.hoverColor) {
+								launcher.style.background = launcher.dataset.prevBg || '';
+							} else {
+								launcher.style.filter = '';
+							}
+						});
 					}
 
 					[accent, launcherColor, ink, borderWidth, borderColor].forEach(function (input) {
@@ -1234,6 +1291,9 @@ class WPLC_Admin {
 			'created' => array( 'success', __( 'Account created and added as an agent.', 'wp-live-chat' ) ),
 			'removed' => array( 'success', __( 'Agent removed.', 'wp-live-chat' ) ),
 			'renamed' => array( 'success', __( 'Name updated.', 'wp-live-chat' ) ),
+			'password' => array( 'success', __( 'Password updated.', 'wp-live-chat' ) ),
+			'weakpass' => array( 'error', __( 'Choose a password with at least 8 characters.', 'wp-live-chat' ) ),
+			'nomatch'  => array( 'error', __( 'The two passwords do not match.', 'wp-live-chat' ) ),
 			'missing' => array( 'error', __( 'No WordPress user matches that email address or username.', 'wp-live-chat' ) ),
 			'exists'  => array( 'error', __( 'That username or email address is already in use.', 'wp-live-chat' ) ),
 			'invalid' => array( 'error', __( 'Enter a valid username and email address.', 'wp-live-chat' ) ),
@@ -1337,6 +1397,30 @@ class WPLC_Admin {
 					<input type="password" id="wplc-agent-password" class="regular-text" name="wplc_agent_password" placeholder="<?php esc_attr_e( 'Password (at least 8 characters)', 'wp-live-chat' ); ?>" autocomplete="new-password">
 				</p>
 				<button type="submit" class="button button-primary"><?php esc_html_e( 'Create account', 'wp-live-chat' ); ?></button>
+			</form>
+
+			<h3><?php esc_html_e( 'Change a password', 'wp-live-chat' ); ?></h3>
+			<p class="description"><?php esc_html_e( 'Set a new password for an agent. The new password must have at least 8 characters.', 'wp-live-chat' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wplc-agent-add">
+				<input type="hidden" name="action" value="wplc_change_agent_password">
+				<?php wp_nonce_field( 'wplc_agents' ); ?>
+				<p>
+					<label class="screen-reader-text" for="wplc-pw-user"><?php esc_html_e( 'Agent', 'wp-live-chat' ); ?></label>
+					<select id="wplc-pw-user" name="user_id" class="regular-text">
+						<?php foreach ( $agents as $agent ) : ?>
+							<option value="<?php echo (int) $agent->ID; ?>"><?php echo esc_html( $agent->display_name . ' (' . $agent->user_login . ')' ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</p>
+				<p>
+					<label class="screen-reader-text" for="wplc-pw-new"><?php esc_html_e( 'New password', 'wp-live-chat' ); ?></label>
+					<input type="password" id="wplc-pw-new" class="regular-text" name="wplc_agent_password_new" placeholder="<?php esc_attr_e( 'New password (at least 8 characters)', 'wp-live-chat' ); ?>" autocomplete="new-password">
+				</p>
+				<p>
+					<label class="screen-reader-text" for="wplc-pw-confirm"><?php esc_html_e( 'Confirm password', 'wp-live-chat' ); ?></label>
+					<input type="password" id="wplc-pw-confirm" class="regular-text" name="wplc_agent_password_confirm" placeholder="<?php esc_attr_e( 'Confirm new password', 'wp-live-chat' ); ?>" autocomplete="new-password">
+				</p>
+				<button type="submit" class="button button-primary"><?php esc_html_e( 'Change password', 'wp-live-chat' ); ?></button>
 			</form>
 		</div>
 		<?php
@@ -1538,6 +1622,35 @@ class WPLC_Admin {
 		);
 
 		self::agent_redirect( 'renamed' );
+	}
+
+	/**
+	 * Change an agent's password.
+	 *
+	 * @return void
+	 */
+	public static function handle_change_agent_password() {
+		self::guard_agent_request();
+
+		$user_id = isset( $_POST['user_id'] ) ? absint( $_POST['user_id'] ) : 0;
+		$new     = isset( $_POST['wplc_agent_password_new'] ) ? (string) wp_unslash( $_POST['wplc_agent_password_new'] ) : '';
+		$confirm = isset( $_POST['wplc_agent_password_confirm'] ) ? (string) wp_unslash( $_POST['wplc_agent_password_confirm'] ) : '';
+
+		if ( ! $user_id || ! get_userdata( $user_id ) ) {
+			self::agent_redirect( 'invalid' );
+		}
+
+		if ( strlen( $new ) < 8 ) {
+			self::agent_redirect( 'weakpass' );
+		}
+
+		if ( $new !== $confirm ) {
+			self::agent_redirect( 'nomatch' );
+		}
+
+		wp_set_password( $new, $user_id );
+
+		self::agent_redirect( 'password' );
 	}
 
 	private static function license_box() {
