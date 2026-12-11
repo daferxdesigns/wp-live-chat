@@ -98,55 +98,32 @@ class WPLC_Frontend {
 		wp_enqueue_style( 'wplc-widget', WPLC_URL . 'assets/css/widget.css', array(), WPLC_VERSION );
 		wp_enqueue_script( 'wplc-widget', WPLC_URL . 'assets/js/widget.js', array(), WPLC_VERSION, true );
 
-		$accent = sanitize_hex_color( $settings['accent_color'] );
-		if ( $accent ) {
-			wp_add_inline_style( 'wplc-widget', '.wplc{--wplc-accent:' . $accent . ';}' );
-		}
+		$accent     = sanitize_hex_color( $settings['accent_color'] ) ?: '#2563eb';
+		$launcher   = sanitize_hex_color( $settings['launcher_color'] ) ?: $accent;
+		$icon_color = sanitize_hex_color( $settings['launcher_icon_color'] ) ?: '#22c55e';
+		$icon_hover = sanitize_hex_color( $settings['launcher_icon_hover_color'] ) ?: $icon_color;
+		$close_color = sanitize_hex_color( $settings['close_button_color'] ) ?: '#ffffff';
 
-		$launcher = sanitize_hex_color( $settings['launcher_color'] );
-		if ( ! $launcher ) {
-			$launcher = $accent;
-		}
-		if ( $launcher ) {
-			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher, .wplc .wplc-launcher:hover, .wplc .wplc-launcher:active, .wplc .wplc-launcher:focus, .wplc .wplc-launcher:focus-visible, .wplc--open .wplc-launcher{background:' . $launcher . ' !important;}' );
-		}
+		$custom_hover = ( ! empty( $settings['launcher_hover_enabled'] ) && ! empty( $settings['launcher_hover_color'] ) )
+			? sanitize_hex_color( $settings['launcher_hover_color'] )
+			: '';
+		$hover_bg     = $custom_hover ?: $launcher;
+		$hover_filter = $custom_hover ? 'none' : 'brightness(0.88)';
 
-		$icon_color = sanitize_hex_color( $settings['launcher_icon_color'] );
-		if ( ! $icon_color ) {
-			$icon_color = '#22c55e';
-		}
-		if ( $icon_color ) {
-			wp_add_inline_style( 'wplc-widget', '.wplc{--wplc-launcher-ink:' . $icon_color . ';}' );
-			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher, .wplc .wplc-launcher:hover, .wplc .wplc-launcher:active, .wplc .wplc-launcher:focus, .wplc .wplc-launcher:focus-visible, .wplc--open .wplc-launcher{color:' . $icon_color . ' !important;}' );
-		}
-
-		if ( isset( $settings['launcher_shape'] ) && 'rounded' === $settings['launcher_shape'] ) {
-			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher{border-radius:18px !important;}' );
-		} else {
-			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher{border-radius:50% !important;}' );
-		}
+		$states = '.wplc .wplc-launcher, .wplc .wplc-launcher:hover, .wplc .wplc-launcher:active, .wplc .wplc-launcher:focus, .wplc .wplc-launcher:focus-visible, .wplc--open .wplc-launcher';
 
 		$border_width = isset( $settings['launcher_border_width'] ) ? max( 0, min( 8, (int) $settings['launcher_border_width'] ) ) : 0;
-		$border_color = isset( $settings['launcher_border_color'] ) ? sanitize_hex_color( $settings['launcher_border_color'] ) : '';
-		$border_color = $border_color ? $border_color : '#ffffff';
+		$border_color = sanitize_hex_color( $settings['launcher_border_color'] ) ?: '#ffffff';
 
-		wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher{border:' . $border_width . 'px solid ' . $border_color . ';}' );
+		$radius = ( isset( $settings['launcher_shape'] ) && 'rounded' === $settings['launcher_shape'] ) ? '18px' : '50%';
 
-		$hover_bg_base = $launcher ? $launcher : $accent;
+		$css  = '.wplc{--wplc-accent:' . $accent . ';--wplc-launcher-ink:' . $icon_color . ';}';
+		$css .= $states . '{background:' . $launcher . ' !important;color:' . $icon_color . ' !important;}';
+		$css .= '.wplc .wplc-launcher:hover{background:' . $hover_bg . ' !important;color:' . $icon_hover . ' !important;filter:' . $hover_filter . ' !important;}';
+		$css .= '.wplc .wplc-launcher{border-radius:' . $radius . ' !important;border:' . $border_width . 'px solid ' . $border_color . ';}';
+		$css .= 'html body .wplc .wplc-close, html body .wplc .wplc-close:active, html body .wplc .wplc-close:focus, html body .wplc .wplc-close:focus-visible, html body .wplc .wplc-close:hover{color:' . $close_color . ' !important;}';
 
-		if ( ! empty( $settings['launcher_hover_enabled'] ) && ! empty( $settings['launcher_hover_color'] ) ) {
-			$hover_color = sanitize_hex_color( $settings['launcher_hover_color'] );
-			if ( $hover_color ) {
-				wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher:hover{background:' . $hover_color . ' !important;filter:none !important;}' );
-			}
-		} else {
-			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher:hover{background:' . $hover_bg_base . ' !important;filter:brightness(0.88) !important;}' );
-		}
-
-		$icon_hover_color = sanitize_hex_color( $settings['launcher_icon_hover_color'] );
-		if ( $icon_hover_color ) {
-			wp_add_inline_style( 'wplc-widget', '.wplc .wplc-launcher:hover{color:' . $icon_hover_color . ' !important;}' );
-		}
+		wp_add_inline_style( 'wplc-widget', $css );
 
 		$availability = self::availability( $settings );
 
@@ -159,6 +136,7 @@ class WPLC_Frontend {
 				'pollEvery'    => (int) apply_filters( 'wplc_poll_interval', $settings['poll_interval'] ) * 1000,
 				'state'        => $availability['state'],
 				'ratingEnabled' => ! empty( $settings['rating_enabled'] ),
+				'autoOpen'      => (int) $settings['auto_open_delay'],
 				'contactForm'  => ! empty( $settings['show_contact_form'] ),
 				'require'      => array(
 					'name'  => ! empty( $settings['require_name'] ),
@@ -243,13 +221,14 @@ class WPLC_Frontend {
 		$require_last  = ! empty( $settings['require_last_name'] );
 		$require_email = ! empty( $settings['require_email'] );
 		$require_phone = ! empty( $settings['require_phone'] );
-		$notice       = trim( (string) $availability['notice'] );
-		$classes      = 'wplc wplc--' . ( 'left' === $settings['position'] ? 'left' : 'right' );
+		$notice   = trim( (string) $availability['notice'] );
+		$animation = isset( $settings['launcher_animation'] ) ? $settings['launcher_animation'] : 'ring';
+		$classes   = 'wplc wplc--' . ( 'left' === $settings['position'] ? 'left' : 'right' ) . ' wplc--anim-' . $animation;
 		$status_text  = $online
 			? __( 'Online now', 'wp-live-chat' )
 			: ( 'closed' === $availability['state'] ? __( 'Closed', 'wp-live-chat' ) : __( 'Away', 'wp-live-chat' ) );
 		?>
-		<div class="<?php echo esc_attr( $classes ); ?>" id="wplc-root" data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'wplc_public' ) ); ?>" data-poll="<?php echo (int) apply_filters( 'wplc_poll_interval', $settings['poll_interval'] ) * 1000; ?>" data-email="<?php echo ! empty( $settings['collect_email'] ) ? '1' : '0'; ?>" data-state="<?php echo esc_attr( $availability['state'] ); ?>" data-rating="<?php echo ! empty( $settings['rating_enabled'] ) ? '1' : '0'; ?>" data-contact="<?php echo $show_contact ? '1' : '0'; ?>" data-require-name="<?php echo $require_name ? '1' : '0'; ?>" data-require-last="<?php echo $require_last ? '1' : '0'; ?>" data-require-email="<?php echo $require_email ? '1' : '0'; ?>" data-require-phone="<?php echo $require_phone ? '1' : '0'; ?>">
+		<div class="<?php echo esc_attr( $classes ); ?>" id="wplc-root" data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'wplc_public' ) ); ?>" data-poll="<?php echo (int) apply_filters( 'wplc_poll_interval', $settings['poll_interval'] ) * 1000; ?>" data-email="<?php echo ! empty( $settings['collect_email'] ) ? '1' : '0'; ?>" data-state="<?php echo esc_attr( $availability['state'] ); ?>" data-rating="<?php echo ! empty( $settings['rating_enabled'] ) ? '1' : '0'; ?>" data-contact="<?php echo $show_contact ? '1' : '0'; ?>" data-require-name="<?php echo $require_name ? '1' : '0'; ?>" data-require-last="<?php echo $require_last ? '1' : '0'; ?>" data-require-email="<?php echo $require_email ? '1' : '0'; ?>" data-require-phone="<?php echo $require_phone ? '1' : '0'; ?>" data-auto-open="<?php echo (int) $settings['auto_open_delay']; ?>">
 			<div class="wplc-panel" id="wplc-panel" role="dialog" aria-modal="false" aria-labelledby="wplc-title">
 				<div class="wplc-header">
 					<span class="wplc-avatar" aria-hidden="true"><?php echo esc_html( mb_substr( $settings['widget_title'], 0, 1 ) ); ?></span>
@@ -318,7 +297,7 @@ class WPLC_Frontend {
 				</form>
 			</div>
 
-			<button type="button" class="wplc-launcher" id="wplc-launcher" aria-expanded="false" aria-controls="wplc-panel" data-hover-bg="<?php echo esc_attr( ( ! empty( $settings['launcher_hover_enabled'] ) && ! empty( $settings['launcher_hover_color'] ) ) ? sanitize_hex_color( $settings['launcher_hover_color'] ) : ( sanitize_hex_color( $settings['launcher_color'] ) ? sanitize_hex_color( $settings['launcher_color'] ) : sanitize_hex_color( $settings['accent_color'] ) ) ); ?>" data-hover-ink="<?php echo esc_attr( sanitize_hex_color( $settings['launcher_icon_hover_color'] ) ? sanitize_hex_color( $settings['launcher_icon_hover_color'] ) : sanitize_hex_color( $settings['launcher_icon_color'] ) ); ?>" data-hover-custom="<?php echo ( ! empty( $settings['launcher_hover_enabled'] ) && ! empty( $settings['launcher_hover_color'] ) ) ? '1' : '0'; ?>">
+			<button type="button" class="wplc-launcher" id="wplc-launcher" aria-expanded="false" aria-controls="wplc-panel">
 				<span class="wplc-icon-open" aria-hidden="true">
 					<?php echo self::icon( $settings['launcher_icon'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static, trusted SVG. ?>
 				</span>

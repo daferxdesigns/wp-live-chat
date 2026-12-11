@@ -751,6 +751,16 @@
 	color: #2271b1;
 }
 
+.wplc-settings-nav a.is-active {
+	background: #2271b1;
+	color: #fff;
+}
+
+.wplc-settings.is-tabbed .wplc-settings-main > .wplc-card:not(.is-active),
+.wplc-settings.is-tabbed #wplc-agents:not(.is-active) {
+	display: none;
+}
+
 .wplc-settings-side .card {
 	max-width: none;
 	margin: 0;
@@ -1181,6 +1191,54 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+}
+
+/* Preview of the launcher animation. */
+
+@keyframes wplc-pv-ring {
+	0%, 100% { transform: rotate(0); }
+	10% { transform: rotate(14deg); }
+	20% { transform: rotate(-12deg); }
+	30% { transform: rotate(9deg); }
+	40% { transform: rotate(-6deg); }
+	50% { transform: rotate(3deg); }
+	60% { transform: rotate(0); }
+}
+
+@keyframes wplc-pv-bounce {
+	0%, 100% { transform: translateY(0); }
+	50% { transform: translateY(-7px); }
+}
+
+@keyframes wplc-pv-jiggle {
+	0%, 100% { transform: rotate(0); }
+	25% { transform: rotate(-4deg); }
+	75% { transform: rotate(4deg); }
+}
+
+@keyframes wplc-pv-shake {
+	0%, 100% { transform: translateX(0); }
+	20% { transform: translateX(-3px); }
+	40% { transform: translateX(3px); }
+	60% { transform: translateX(-2px); }
+	80% { transform: translateX(2px); }
+}
+
+.wplc-preview-launcher.wplc-preview-anim-ring {
+	transform-origin: 50% 12%;
+	animation: wplc-pv-ring 2.4s ease-in-out infinite;
+}
+
+.wplc-preview-launcher.wplc-preview-anim-bounce {
+	animation: wplc-pv-bounce 1.6s ease-in-out infinite;
+}
+
+.wplc-preview-launcher.wplc-preview-anim-jiggle {
+	animation: wplc-pv-jiggle 1.8s ease-in-out infinite;
+}
+
+.wplc-preview-launcher.wplc-preview-anim-shake {
+	animation: wplc-pv-shake 0.9s ease-in-out infinite;
 }
 
 .wplc-preview-note {

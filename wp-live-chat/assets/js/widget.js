@@ -44,6 +44,10 @@
 				config.ratingEnabled = '1' === root.getAttribute('data-rating');
 			}
 
+			if (config.autoOpen === undefined) {
+				config.autoOpen = parseInt(root.getAttribute('data-auto-open'), 10) || 0;
+			}
+
 			if (config.contactForm === undefined) {
 				// Missing attribute means the pre-chat form is on (older markup).
 				config.contactForm = '0' !== root.getAttribute('data-contact');
@@ -671,46 +675,6 @@
 			});
 		}
 
-		// Force the hover colours over any theme styles.
-		var launcherHoverBg = launcher.getAttribute('data-hover-bg') || '';
-		var launcherHoverInk = launcher.getAttribute('data-hover-ink') || '';
-		var launcherHoverCustom = '1' === launcher.getAttribute('data-hover-custom');
-
-		function applyLauncherHover() {
-			if (launcherHoverBg) {
-				launcher.style.setProperty('background', launcherHoverBg, 'important');
-			}
-			if (launcherHoverInk) {
-				launcher.style.setProperty('color', launcherHoverInk, 'important');
-			}
-			if (!launcherHoverCustom) {
-				launcher.style.setProperty('filter', 'brightness(0.88)', 'important');
-			}
-		}
-
-		function clearLauncherHover() {
-			launcher.style.removeProperty('background');
-			launcher.style.removeProperty('color');
-			launcher.style.removeProperty('filter');
-		}
-
-		launcher.addEventListener('mouseenter', function () {
-			applyLauncherHover();
-		});
-
-		launcher.addEventListener('mouseleave', function () {
-			clearLauncherHover();
-		});
-
-		if (closeBtn) {
-			closeBtn.addEventListener('mouseenter', function () {
-				closeBtn.style.setProperty('background', 'rgba(255, 255, 255, 0.16)', 'important');
-			});
-			closeBtn.addEventListener('mouseleave', function () {
-				closeBtn.style.removeProperty('background');
-			});
-		}
-
 		launcher.addEventListener('click', function () {
 			setOpen(!open);
 		});
@@ -819,6 +783,15 @@
 		}
 
 		schedule();
+
+		var autoOpen = parseInt(config.autoOpen, 10) || 0;
+		if (autoOpen > 0) {
+			window.setTimeout(function () {
+				if (!open) {
+					setOpen(true);
+				}
+			}, autoOpen * 1000);
+		}
 
 		var wasOpen = false;
 		try {

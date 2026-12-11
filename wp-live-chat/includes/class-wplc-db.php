@@ -55,14 +55,17 @@ class WPLC_DB {
 			'launcher_color' => '#2563eb',
 			'launcher_icon'  => 'chat',
 			'launcher_shape' => 'circle',
+			'launcher_animation' => 'ring',
 			'position'       => 'right',
 			'collect_email'  => 1,
 			'launcher_icon_color' => '#22c55e',
+			'close_button_color'   => '#ffffff',
 			'launcher_border_width' => 0,
 			'launcher_border_color' => '#ffffff',
 			'launcher_hover_enabled' => 0,
 			'launcher_hover_color' => '',
 			'launcher_icon_hover_color' => '',
+			'auto_open_delay'     => 0,
 			'show_contact_form'   => 1,
 			'require_name'        => 1,
 			'require_last_name'   => 1,
@@ -350,6 +353,9 @@ class WPLC_DB {
 		 */
 		$settings['launcher_shape'] = 'rounded' === $settings['launcher_shape'] ? 'rounded' : 'circle';
 
+		$animations = array( 'none', 'ring', 'bounce', 'jiggle', 'shake' );
+		$settings['launcher_animation'] = in_array( $settings['launcher_animation'], $animations, true ) ? $settings['launcher_animation'] : 'ring';
+
 		$notify = isset( $settings['notify_email'] ) ? sanitize_email( (string) $settings['notify_email'] ) : '';
 		$settings['notify_email'] = is_email( $notify ) ? $notify : '';
 
@@ -379,6 +385,11 @@ class WPLC_DB {
 			$icon_color = '#22c55e';
 		}
 
+		$close_color = sanitize_hex_color( $settings['close_button_color'] );
+		if ( ! $close_color ) {
+			$close_color = '#ffffff';
+		}
+
 		$border_color = sanitize_hex_color( $settings['launcher_border_color'] );
 		if ( ! $border_color ) {
 			$border_color = '#ffffff';
@@ -387,6 +398,7 @@ class WPLC_DB {
 		$settings['accent_color']          = $accent;
 		$settings['launcher_color']        = $launcher;
 		$settings['launcher_icon_color']   = $icon_color;
+		$settings['close_button_color']    = $close_color;
 		$settings['launcher_border_width'] = max( 0, min( 8, (int) $settings['launcher_border_width'] ) );
 		$settings['launcher_border_color'] = $border_color;
 
@@ -396,6 +408,8 @@ class WPLC_DB {
 
 		$icon_hover_color = sanitize_hex_color( $settings['launcher_icon_hover_color'] );
 		$settings['launcher_icon_hover_color'] = $icon_hover_color ? $icon_hover_color : '';
+
+		$settings['auto_open_delay'] = max( 0, min( 300, (int) $settings['auto_open_delay'] ) );
 
 		return $settings;
 	}

@@ -302,11 +302,19 @@ class WPLC_Admin {
 		$icon_color                    = isset( $input['launcher_icon_color'] ) ? sanitize_hex_color( $input['launcher_icon_color'] ) : '';
 		$output['launcher_icon_color'] = $icon_color ? $icon_color : '#ffffff';
 
+		$close_color                    = isset( $input['close_button_color'] ) ? sanitize_hex_color( $input['close_button_color'] ) : '';
+		$output['close_button_color']   = $close_color ? $close_color : '#ffffff';
+
 		$output['launcher_icon'] = isset( $input['launcher_icon'] ) && array_key_exists( (string) $input['launcher_icon'], WPLC_DB::launcher_icons() )
 			? (string) $input['launcher_icon']
 			: 'chat';
 
 		$output['launcher_shape'] = ( isset( $input['launcher_shape'] ) && 'rounded' === $input['launcher_shape'] ) ? 'rounded' : 'circle';
+
+		$animations = array( 'none', 'ring', 'bounce', 'jiggle', 'shake' );
+		$output['launcher_animation'] = ( isset( $input['launcher_animation'] ) && in_array( $input['launcher_animation'], $animations, true ) )
+			? $input['launcher_animation']
+			: 'ring';
 
 		$output['launcher_border_width'] = isset( $input['launcher_border_width'] ) ? max( 0, min( 8, absint( $input['launcher_border_width'] ) ) ) : 0;
 
@@ -319,6 +327,8 @@ class WPLC_Admin {
 
 		$icon_hover_color = isset( $input['launcher_icon_hover_color'] ) ? sanitize_hex_color( $input['launcher_icon_hover_color'] ) : '';
 		$output['launcher_icon_hover_color'] = $icon_hover_color ? $icon_hover_color : '';
+
+		$output['auto_open_delay'] = isset( $input['auto_open_delay'] ) ? max( 0, min( 300, absint( $input['auto_open_delay'] ) ) ) : 0;
 
 		$output['hours_enabled'] = empty( $input['hours_enabled'] ) ? 0 : 1;
 		$output['hours']         = WPLC_DB::normalize_hours( isset( $input['hours'] ) ? $input['hours'] : array() );
@@ -361,8 +371,10 @@ class WPLC_Admin {
 				'accent_color',
 				'launcher_color',
 				'launcher_icon_color',
+				'close_button_color',
 				'launcher_icon',
 				'launcher_shape',
+				'launcher_animation',
 				'position',
 			);
 
@@ -534,14 +546,15 @@ class WPLC_Admin {
 			<div class="wplc-settings-grid">
 				<aside class="wplc-settings-side">
 					<nav class="wplc-settings-nav" aria-label="<?php esc_attr_e( 'Settings sections', 'wp-live-chat' ); ?>">
-						<a href="#wplc-general"><?php esc_html_e( 'General', 'wp-live-chat' ); ?></a>
-						<a href="#wplc-appearance"><?php esc_html_e( 'Appearance', 'wp-live-chat' ); ?></a>
-						<a href="#wplc-visibility"><?php esc_html_e( 'Where to show', 'wp-live-chat' ); ?></a>
-						<a href="#wplc-before-chat"><?php esc_html_e( 'Before the chat', 'wp-live-chat' ); ?></a>
-						<a href="#wplc-hours"><?php esc_html_e( 'Hours and auto-replies', 'wp-live-chat' ); ?></a>
-						<a href="#wplc-alerts"><?php esc_html_e( 'Alerts', 'wp-live-chat' ); ?></a>
-						<a href="#wplc-inbox"><?php esc_html_e( 'Team inbox', 'wp-live-chat' ); ?></a>
-						<a href="#wplc-agents"><?php esc_html_e( 'Agents', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-general" data-wplc-tab="wplc-general"><?php esc_html_e( 'General', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-appearance" data-wplc-tab="wplc-appearance"><?php esc_html_e( 'Appearance', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-visibility" data-wplc-tab="wplc-visibility"><?php esc_html_e( 'Where to show', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-before-chat" data-wplc-tab="wplc-before-chat"><?php esc_html_e( 'Before the chat', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-hours" data-wplc-tab="wplc-hours"><?php esc_html_e( 'Hours and auto-replies', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-alerts" data-wplc-tab="wplc-alerts"><?php esc_html_e( 'Alerts', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-inbox" data-wplc-tab="wplc-inbox"><?php esc_html_e( 'Team inbox', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-agent-tools" data-wplc-tab="wplc-agent-tools"><?php esc_html_e( 'Agent tools', 'wp-live-chat' ); ?></a>
+						<a href="#wplc-agents" data-wplc-tab="wplc-agents"><?php esc_html_e( 'Agents', 'wp-live-chat' ); ?></a>
 						<a href="<?php echo esc_url( admin_url( 'admin.php?page=wplc-license' ) ); ?>"><?php esc_html_e( 'License', 'wp-live-chat' ); ?></a>
 					</nav>
 					<div id="wplc-license"><?php self::license_box(); ?></div>
@@ -550,7 +563,7 @@ class WPLC_Admin {
 				<form id="wplc-settings-form" class="wplc-settings-main" action="options.php" method="post">
 					<?php settings_fields( 'wplc_settings_group' ); ?>
 
-					<section class="wplc-card" id="wplc-general">
+					<section class="wplc-card" id="wplc-general" data-wplc-panel="wplc-general">
 						<header class="wplc-card-head">
 							<h2><?php esc_html_e( 'General', 'wp-live-chat' ); ?></h2>
 							<p><?php esc_html_e( 'Switch the chat on and write the words visitors see first.', 'wp-live-chat' ); ?></p>
@@ -595,9 +608,20 @@ class WPLC_Admin {
 								<textarea id="wplc-away" class="large-text" rows="2" name="wplc_settings[away_message]"><?php echo esc_textarea( $settings['away_message'] ); ?></textarea>
 							</div>
 						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-auto-open-delay"><?php esc_html_e( 'Auto-open delay', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Seconds to wait before the chat opens on its own. Set to 0 to turn it off.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<input type="number" id="wplc-auto-open-delay" class="small-text" min="0" max="300" step="1" name="wplc_settings[auto_open_delay]" value="<?php echo esc_attr( $settings['auto_open_delay'] ); ?>">
+								<span class="wplc-inline-note"><?php esc_html_e( 'seconds', 'wp-live-chat' ); ?></span>
+							</div>
+						</div>
 					</section>
 
-					<section class="wplc-card" id="wplc-appearance">
+					<section class="wplc-card" id="wplc-appearance" data-wplc-panel="wplc-appearance">
 						<header class="wplc-card-head">
 							<h2><?php esc_html_e( 'Appearance', 'wp-live-chat' ); ?></h2>
 							<p><?php esc_html_e( 'Pick the colours, the icon and the shape of the chat button.', 'wp-live-chat' ); ?></p>
@@ -653,6 +677,16 @@ class WPLC_Admin {
 							</div>
 							<div class="wplc-field-control">
 								<input type="color" id="wplc-launcher-icon-color" name="wplc_settings[launcher_icon_color]" value="<?php echo esc_attr( $settings['launcher_icon_color'] ); ?>" data-prev-ink>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-close-button-color"><?php esc_html_e( 'Close button colour', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Colour of the close button in the chat header.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<input type="color" id="wplc-close-button-color" name="wplc_settings[close_button_color]" value="<?php echo esc_attr( $settings['close_button_color'] ); ?>">
 							</div>
 						</div>
 
@@ -738,6 +772,22 @@ class WPLC_Admin {
 
 						<div class="wplc-field">
 							<div class="wplc-field-label">
+								<label class="wplc-field-title" for="wplc-launcher-animation"><?php esc_html_e( 'Animation', 'wp-live-chat' ); ?></label>
+								<p class="wplc-help"><?php esc_html_e( 'Make the chat button move to catch attention. The animation stops when the chat is open.', 'wp-live-chat' ); ?></p>
+							</div>
+							<div class="wplc-field-control">
+								<select id="wplc-launcher-animation" name="wplc_settings[launcher_animation]" data-prev-animation>
+									<option value="ring" <?php selected( 'ring', $settings['launcher_animation'] ); ?>><?php esc_html_e( 'Ring', 'wp-live-chat' ); ?></option>
+									<option value="bounce" <?php selected( 'bounce', $settings['launcher_animation'] ); ?>><?php esc_html_e( 'Up and down', 'wp-live-chat' ); ?></option>
+									<option value="jiggle" <?php selected( 'jiggle', $settings['launcher_animation'] ); ?>><?php esc_html_e( 'Jiggle', 'wp-live-chat' ); ?></option>
+									<option value="shake" <?php selected( 'shake', $settings['launcher_animation'] ); ?>><?php esc_html_e( 'Shake', 'wp-live-chat' ); ?></option>
+									<option value="none" <?php selected( 'none', $settings['launcher_animation'] ); ?>><?php esc_html_e( 'None', 'wp-live-chat' ); ?></option>
+								</select>
+							</div>
+						</div>
+
+						<div class="wplc-field">
+							<div class="wplc-field-label">
 								<label class="wplc-field-title" for="wplc-position"><?php esc_html_e( 'Position', 'wp-live-chat' ); ?></label>
 								<p class="wplc-help"><?php esc_html_e( 'Which corner holds the chat button.', 'wp-live-chat' ); ?></p>
 							</div>
@@ -750,7 +800,7 @@ class WPLC_Admin {
 						</div>
 					</section>
 
-					<section class="wplc-card<?php echo $locked ? ' is-locked' : ''; ?>" id="wplc-visibility"<?php echo $locked ? ' inert' : ''; ?>>
+					<section class="wplc-card<?php echo $locked ? ' is-locked' : ''; ?>" id="wplc-visibility" data-wplc-panel="wplc-visibility"<?php echo $locked ? ' inert' : ''; ?>>
 						<header class="wplc-card-head">
 							<h2><?php esc_html_e( 'Where to show', 'wp-live-chat' ); ?></h2>
 							<p><?php esc_html_e( 'Keep the chat on every page, or only where it helps.', 'wp-live-chat' ); ?></p>
@@ -790,7 +840,7 @@ class WPLC_Admin {
 						</div>
 					</section>
 
-					<section class="wplc-card<?php echo $locked ? ' is-locked' : ''; ?>" id="wplc-before-chat"<?php echo $locked ? ' inert' : ''; ?>>
+					<section class="wplc-card<?php echo $locked ? ' is-locked' : ''; ?>" id="wplc-before-chat" data-wplc-panel="wplc-before-chat"<?php echo $locked ? ' inert' : ''; ?>>
 						<header class="wplc-card-head">
 							<h2><?php esc_html_e( 'Before the chat', 'wp-live-chat' ); ?></h2>
 							<p><?php esc_html_e( 'Choose what a visitor tells you before the conversation starts.', 'wp-live-chat' ); ?></p>
@@ -845,7 +895,7 @@ class WPLC_Admin {
 						</div>
 					</section>
 
-					<section class="wplc-card<?php echo $locked ? ' is-locked' : ''; ?>" id="wplc-hours"<?php echo $locked ? ' inert' : ''; ?>>
+					<section class="wplc-card<?php echo $locked ? ' is-locked' : ''; ?>" id="wplc-hours" data-wplc-panel="wplc-hours"<?php echo $locked ? ' inert' : ''; ?>>
 						<header class="wplc-card-head">
 							<h2><?php esc_html_e( 'Hours and auto-replies', 'wp-live-chat' ); ?></h2>
 							<p><?php esc_html_e( 'Set your opening hours and the replies that go out when nobody can answer.', 'wp-live-chat' ); ?></p>
@@ -941,7 +991,7 @@ class WPLC_Admin {
 						</div>
 					</section>
 
-					<section class="wplc-card<?php echo $locked ? ' is-locked' : ''; ?>" id="wplc-alerts"<?php echo $locked ? ' inert' : ''; ?>>
+					<section class="wplc-card<?php echo $locked ? ' is-locked' : ''; ?>" id="wplc-alerts" data-wplc-panel="wplc-alerts"<?php echo $locked ? ' inert' : ''; ?>>
 						<header class="wplc-card-head">
 							<h2><?php esc_html_e( 'Alerts', 'wp-live-chat' ); ?></h2>
 							<p><?php esc_html_e( 'Learn about new chats and messages even when the dashboard is closed.', 'wp-live-chat' ); ?></p>
@@ -1006,7 +1056,7 @@ class WPLC_Admin {
 						</div>
 					</section>
 
-					<section class="wplc-card<?php echo $locked ? ' is-locked' : ''; ?>" id="wplc-inbox"<?php echo $locked ? ' inert' : ''; ?>>
+					<section class="wplc-card<?php echo $locked ? ' is-locked' : ''; ?>" id="wplc-inbox" data-wplc-panel="wplc-inbox"<?php echo $locked ? ' inert' : ''; ?>>
 						<header class="wplc-card-head">
 							<h2><?php esc_html_e( 'Team inbox', 'wp-live-chat' ); ?></h2>
 							<p><?php esc_html_e( 'A plain page outside wp-admin where the chat team can read and answer chats. Sign-in is required.', 'wp-live-chat' ); ?></p>
@@ -1086,7 +1136,7 @@ class WPLC_Admin {
 						</div>
 					</section>
 
-					<section class="wplc-card<?php echo $locked ? ' is-locked' : ''; ?>" id="wplc-agent-tools"<?php echo $locked ? ' inert' : ''; ?>>
+					<section class="wplc-card<?php echo $locked ? ' is-locked' : ''; ?>" id="wplc-agent-tools" data-wplc-panel="wplc-agent-tools"<?php echo $locked ? ' inert' : ''; ?>>
 						<header class="wplc-card-head">
 							<h2><?php esc_html_e( 'Agent tools', 'wp-live-chat' ); ?></h2>
 							<p><?php esc_html_e( 'Replies your agents can insert with one click.', 'wp-live-chat' ); ?></p>
@@ -1123,12 +1173,47 @@ class WPLC_Admin {
 
 			<script>
 			(function () {
+				var settings = document.querySelector('.wplc-settings');
+				var tabs = document.querySelectorAll('[data-wplc-tab]');
+
+				if (settings && tabs.length) {
+					settings.classList.add('is-tabbed');
+
+					var showTab = function (id) {
+						Array.prototype.forEach.call(document.querySelectorAll('[data-wplc-panel]'), function (panel) {
+							panel.classList.toggle('is-active', panel.getAttribute('data-wplc-panel') === id);
+						});
+						Array.prototype.forEach.call(tabs, function (tab) {
+							tab.classList.toggle('is-active', tab.getAttribute('data-wplc-tab') === id);
+						});
+						var saveRow = document.querySelector('.wplc-settings-save');
+						if (saveRow) {
+							saveRow.style.display = 'wplc-agents' === id ? 'none' : '';
+						}
+					};
+
+					Array.prototype.forEach.call(tabs, function (tab) {
+						tab.addEventListener('click', function (event) {
+							event.preventDefault();
+							var id = tab.getAttribute('data-wplc-tab');
+							showTab(id);
+							if (window.history && window.history.replaceState) {
+								window.history.replaceState(null, '', '#' + id);
+							}
+						});
+					});
+
+					var hash = (window.location.hash || '').replace('#', '').replace(/[^a-z0-9-]/gi, '');
+					showTab(hash && document.querySelector('[data-wplc-panel="' + hash + '"]') ? hash : tabs[0].getAttribute('data-wplc-tab'));
+				}
+
 				var preview = document.getElementById('wplc-preview');
 
 				if (preview) {
 					var accent = document.getElementById('wplc-accent');
 					var launcherColor = document.getElementById('wplc-launcher-color');
 					var ink = document.getElementById('wplc-launcher-icon-color');
+					var animation = document.getElementById('wplc-launcher-animation');
 					var borderWidth = document.getElementById('wplc-launcher-border-width');
 					var borderColor = document.getElementById('wplc-launcher-border-color');
 					var hoverEnabled = document.querySelector('[data-prev-hover-enabled]');
@@ -1161,6 +1246,11 @@ class WPLC_Admin {
 							var width = borderWidth ? Math.max(0, Math.min(8, parseInt(borderWidth.value, 10) || 0)) : 0;
 							launcher.style.border = width + 'px solid ' + (borderColor ? borderColor.value : '#ffffff');
 
+							launcher.classList.remove('wplc-preview-anim-ring', 'wplc-preview-anim-bounce', 'wplc-preview-anim-jiggle', 'wplc-preview-anim-shake');
+							if (animation && 'none' !== animation.value) {
+								launcher.classList.add('wplc-preview-anim-' + animation.value);
+							}
+
 							if (hoverEnabled && hoverEnabled.checked && hoverColor) {
 								launcher.dataset.hoverColor = hoverColor.value;
 							} else {
@@ -1169,7 +1259,7 @@ class WPLC_Admin {
 						}
 					}
 
-					[accent, launcherColor, ink, borderWidth, borderColor, hoverColor].forEach(function (input) {
+					[accent, launcherColor, ink, borderWidth, borderColor, hoverColor, animation].forEach(function (input) {
 						if (input) {
 							input.addEventListener('input', paint);
 							input.addEventListener('change', paint);
@@ -1317,7 +1407,7 @@ class WPLC_Admin {
 			'limit'   => array( 'error', __( 'This plan is full. Upgrade the license to add more agents.', 'wp-live-chat' ) ),
 		);
 		?>
-		<div class="card wplc-agents wplc-card" id="wplc-agents">
+		<div class="card wplc-agents wplc-card" id="wplc-agents" data-wplc-panel="wplc-agents">
 			<h2><?php esc_html_e( 'Agents and users', 'wp-live-chat' ); ?></h2>
 			<p class="description"><?php esc_html_e( 'Agents can open the Conversations screen and reply to visitors. Add an existing WordPress user, create a new account, change the name shown in the dashboard and on replies, or remove access.', 'wp-live-chat' ); ?></p>
 

@@ -46,11 +46,14 @@
 	color: var(--wplc-launcher-ink, #fff);
 	cursor: pointer;
 	box-shadow: 0 12px 30px rgba(15, 23, 42, 0.28);
-	transition: transform 0.15s ease, box-shadow 0.15s ease;
+	translate: 0 0;
+	transition: translate 0.15s ease, box-shadow 0.15s ease;
 }
 
 .wplc-launcher:hover {
-	transform: translateY(-2px);
+	/* Use translate, not transform, so a running animation does not cancel
+	   the hover lift. */
+	translate: 0 -2px;
 	box-shadow: 0 16px 36px rgba(15, 23, 42, 0.32);
 }
 
@@ -62,6 +65,54 @@
 .wplc--left .wplc-launcher {
 	right: auto;
 	left: 24px;
+}
+
+/* Launcher attention animations. They stop while the chat is open. */
+
+@keyframes wplc-ring {
+	0%, 100% { transform: rotate(0); }
+	10% { transform: rotate(14deg); }
+	20% { transform: rotate(-12deg); }
+	30% { transform: rotate(9deg); }
+	40% { transform: rotate(-6deg); }
+	50% { transform: rotate(3deg); }
+	60% { transform: rotate(0); }
+}
+
+@keyframes wplc-bounce {
+	0%, 100% { transform: translateY(0); }
+	50% { transform: translateY(-7px); }
+}
+
+@keyframes wplc-jiggle {
+	0%, 100% { transform: rotate(0); }
+	25% { transform: rotate(-4deg); }
+	75% { transform: rotate(4deg); }
+}
+
+@keyframes wplc-shake {
+	0%, 100% { transform: translateX(0); }
+	20% { transform: translateX(-3px); }
+	40% { transform: translateX(3px); }
+	60% { transform: translateX(-2px); }
+	80% { transform: translateX(2px); }
+}
+
+.wplc--anim-ring:not(.wplc--open) .wplc-launcher {
+	transform-origin: 50% 12%;
+	animation: wplc-ring 2.4s ease-in-out infinite;
+}
+
+.wplc--anim-bounce:not(.wplc--open) .wplc-launcher {
+	animation: wplc-bounce 1.6s ease-in-out infinite;
+}
+
+.wplc--anim-jiggle:not(.wplc--open) .wplc-launcher {
+	animation: wplc-jiggle 1.8s ease-in-out infinite;
+}
+
+.wplc--anim-shake:not(.wplc--open) .wplc-launcher {
+	animation: wplc-shake 0.9s ease-in-out infinite;
 }
 
 .wplc-icon-open,
@@ -555,6 +606,10 @@
 		transition: none;
 	}
 
+	.wplc-launcher {
+		animation: none !important;
+	}
+
 	.wplc-typing-dots span {
 		animation: none;
 		opacity: 0.7;
@@ -565,17 +620,16 @@
 	}
 }
 
-/* Force close-button hover over theme styles */
-.wplc-close:hover {
-	background: rgba(255, 255, 255, 0.16) !important;
+/* Force close-button colours over theme styles. */
+html body .wplc .wplc-close,
+html body .wplc .wplc-close:active,
+html body .wplc .wplc-close:focus,
+html body .wplc .wplc-close:focus-visible {
+	background: transparent !important;
+	color: #fff !important;
 }
 
-/* Force close-button colours over theme styles */
-.wplc-close,
-.wplc-close:hover,
-.wplc-close:active,
-.wplc-close:focus,
-.wplc-close:focus-visible {
-	background: transparent !important;
+html body .wplc .wplc-close:hover {
+	background: rgba(255, 255, 255, 0.16) !important;
 	color: #fff !important;
 }
